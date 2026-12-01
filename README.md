@@ -1,6 +1,6 @@
 # Nebula
 
-PWA locale per note Markdown, collegamenti e configuratori tecnici. Versione **0.31.0**.
+PWA locale per note Markdown, collegamenti e configuratori tecnici. Versione **0.48.0**.
 
 ## Uso quotidiano
 
@@ -9,6 +9,8 @@ PWA locale per note Markdown, collegamenti e configuratori tecnici. Versione **0
 3. Le note sono file `.md`; le strutture sono file `.tree.json`; i configuratori sono file `.config.json`. I contenuti restano nella cartella scelta e si salvano automaticamente. Gli errori e i conflitti richiedono attenzione prima di chiudere il documento.
 
 Il Vault diretto richiede un browser compatibile. La disposizione per schermi piccoli non sostituisce il supporto alle API del filesystem.
+
+In **Strutture**, apri un albero e clicca **Note**, accanto a **Esporta**. Il pannello laterale mostra il testo completo delle note, con ricerca e filtro per categoria. Usa **Nuova nota** per aggiungerne una all’albero. Dal menu **⋯** puoi modificare la nota, cambiare categoria, fissarla in alto o eliminarla. Il colore di sfondo segue la categoria. Le note dell’albero si salvano insieme alla struttura nel Vault.
 
 Nelle **Proprietà** di una nota dentro una cartella, **Apri questa nota dalla cartella padre** la imposta come nota di apertura. Un clic sul nome della cartella espande l’elenco e apre la nota collegata. Un secondo clic comprime l’elenco. La freccia agisce solo sull’elenco e l’icona del collegamento si vede al passaggio del mouse. Ogni cartella conserva una sola associazione nel file locale `.nebula-opening-note.json`.
 

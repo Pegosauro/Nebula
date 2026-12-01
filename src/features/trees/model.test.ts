@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { isConfiguratorPath } from "../configurator/model";
 import { demoTree } from "./demoTree";
 import {
-  addChild, addSibling, canonicalTree, childrenOf, codeIssues, deleteCategory, deleteConfirmText, deleteNode, descendantCount, dropDestination, effectiveCategory,
+  addChild, addSibling, addTreeNote, canonicalTree, childrenOf, codeIssues, deleteCategory, deleteConfirmText, deleteNode, descendantCount, dropDestination, effectiveCategory,
   inheritFromParent, inspectTree, isTreePath, newTree, parseTree, planMove, principalCategory, proposeChildCode,
-  reorderSibling, setNodeCategory, setNodesCategory, updateCategory, updateNode, upsertObject, type Tree,
+  removeTreeNote, reorderSibling, setNodeCategory, setNodesCategory, treeNoteCategoryUsage, updateCategory, updateNode, updateTreeNote, upsertObject, type Tree,
 } from "./model";
 import { serializeTree, serializeTreeFile } from "./serializeTree";
 
@@ -16,6 +16,36 @@ const code = (tree: Tree, id: string) => tree.nodes.find(node => node.id === id)
 describe("regole dell'albero nebula-tree v1", () => {
   it("accetta la demo senza errori bloccanti", () => {
     expect(inspectTree(demoTree()).errors).toEqual([]);
+  });
+
+  it("salva note dell'albero, colore per riferimento e puntina insieme ai nodi preesistenti", () => {
+    const source = parseTree(serializeTree(demoTree()));
+    expect(source.notes).toBeUndefined();
+    const added = addTreeNote(source, { title: " Misure ", body: "Prima riga\nSeconda riga", categoryId: "c-dim" });
+    if (!added.ok) throw new Error(added.error);
+    const pinned = updateTreeNote(added.tree, added.note.id, { pinned: true });
+    if (!pinned.ok) throw new Error(pinned.error);
+    const reopened = parseTree(serializeTreeFile(pinned.tree));
+    expect(reopened.notes).toEqual([{ ...added.note, title: "Misure", pinned: true }]);
+    expect(reopened.nodes).toEqual(source.nodes);
+    expect(source.notes).toBeUndefined();
+    expect(updateTreeNote(reopened, added.note.id, { categoryId: "inesistente" }).ok).toBe(false);
+    expect(serializeTree(removeTreeNote(reopened, added.note.id))).toBe(serializeTree(source));
+  });
+
+  it("include le note nella sostituzione o rimozione di una categoria", () => {
+    const source = parseTree(serializeTree(demoTree()));
+    const added = addTreeNote(source, { title: "Installazione", body: "", categoryId: "c-ins" });
+    if (!added.ok) throw new Error(added.error);
+    expect(treeNoteCategoryUsage(added.tree, "c-ins")).toBe(1);
+    expect(deleteCategory(added.tree, "c-ins").ok).toBe(false);
+    for (const replacement of ["c-dim", null]) {
+      const deleted = deleteCategory(added.tree, "c-ins", replacement);
+      if (!deleted.ok) throw new Error(deleted.error);
+      const reopened = parseTree(serializeTreeFile(deleted.tree));
+      expect(reopened.notes?.[0]?.categoryId).toBe(replacement);
+      expect(reopened.nodes.find(node => node.id === "n-44")?.categoryId).toBe(replacement);
+    }
   });
 
   it("cambia categorie in blocco con discendenti opzionali senza toccare gli altri nodi", () => {
