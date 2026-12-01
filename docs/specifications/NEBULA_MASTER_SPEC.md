@@ -226,3 +226,7 @@ Integrare un modulo strutturato locale separato dall’editor Markdown con param
 ### Aggiornamento utente 0.16.0 — Liste del configuratore
 
 Parametri, componenti e regole diventano righe compatte con riepilogo; i dettagli si compilano in un dialogo nativo con Applica/Annulla. Le bozze restano isolate fino alla conferma. Componenti e regole si riordinano mediante drag&drop (mouse/touch), frecce su/giù o tastiera sulla maniglia. L’ordine delle liste è persistito negli array del file .config.json, con gli stessi identificativi e senza nuove priorità delle regole.
+
+### Aggiornamento utente 0.48.0 — Note dell’albero
+
+Gli appunti generici della sezione Strutture appartengono all’albero. Il campo facoltativo `notes` di `.tree.json` conserva titolo, testo, riferimento alla categoria e puntina. Il pannello mostra tutti gli appunti per esteso e ordina in alto quelli fissati. La rimozione di una categoria può riassegnare o togliere la categoria dagli appunti interessati.

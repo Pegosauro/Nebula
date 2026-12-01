@@ -81,6 +81,44 @@
 .tree-warnings ul { margin: 6px 0 0; padding-left: 18px; }
 .tree-keys { margin: 0; font-size: .75rem; }
 .tree-sheet { min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--border); background: var(--bg-panel); }
+.tree-workspace.has-tree-notes { grid-template-columns: minmax(0, 1fr) clamp(310px, 36%, 400px); }
+.tree-notes-toggle[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-hover); }
+.tree-notes { --tree-note-tint: 13%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+:root[data-theme="dark"] .tree-notes { --tree-note-tint: 22%; }
+.tree-notes-header { display: grid; flex: none; gap: 12px; padding: 14px 14px 12px; }
+.tree-notes-heading, .tree-notes-filters { display: flex; align-items: center; gap: 8px; }
+.tree-notes-heading { justify-content: space-between; }
+.tree-notes-heading h2 { margin: 0; font-size: 1.25rem; }
+.tree-notes-add { justify-content: center; }
+.tree-notes-filters .tree-search { min-width: 0; }
+.tree-notes-filter { display: flex; flex: 0 1 124px; align-items: center; gap: 6px; min-width: 0; min-height: 36px; max-width: 48%; border-radius: var(--radius-md); background: var(--bg-hover); padding: 0 8px; }
+.tree-notes-filter svg { flex: none; }
+.tree-notes-filter select { min-width: 0; width: 100%; height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.tree-notes-filter select option { background: var(--bg-elevated); }
+.tree-notes-feed { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 6px 8px 16px 14px; }
+.tree-notes-feed:focus-visible { outline-offset: -2px; }
+.tree-notes-empty, .tree-notes-error { margin: 4px 14px 10px; }
+.tree-note-card { flex: none; padding: 12px 14px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--tree-note-color, var(--text-muted)) var(--tree-note-tint), var(--bg-panel)); color: var(--text-primary); overflow-wrap: anywhere; }
+.tree-note-card header { display: flex; align-items: flex-start; gap: 5px; }
+.tree-note-card h3 { flex: 1; min-width: 0; margin: 2px 0 0; font-size: 1.05rem; line-height: 1.35; }
+.tree-note-card p { margin: 5px 0 0; white-space: pre-wrap; font-size: .92rem; line-height: 1.5; }
+.tree-notes-icon { display: grid; place-items: center; flex: none; width: 30px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: pointer; }
+.tree-notes-icon:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.tree-notes-icon[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-hover); }
+.tree-note-pin { flex: none; margin-top: 6px; }
+.tree-note-menu { position: fixed; z-index: 99; width: min(226px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-float); user-select: none; }
+.tree-note-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; border: 0; border-radius: var(--radius-sm); padding: 5px 8px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.tree-note-menu button:hover, .tree-note-menu button:focus-visible { background: var(--bg-hover); }
+.tree-note-menu button svg { flex: none; }
+.tree-note-menu button.tree-danger-text { color: var(--danger); }
+.tree-note-menu-categories, .tree-note-menu-edit { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+.tree-note-menu-categories > span { display: block; padding: 4px 8px; color: var(--text-secondary); font-size: .8rem; }
+.tree-note-menu-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.tree-note-menu-categories button > span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.tree-note-menu-categories button svg { color: var(--accent-hover); }
+.tree-note-editor form { display: flex; flex-direction: column; min-height: 0; }
+.tree-note-editor textarea { background: var(--bg-app); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 8px 10px; min-height: 80px; resize: vertical; }
+.tree-note-editor form > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
 .tree-sheet-close, .tree-sheet-toggle { display: none; }
 .tree-panel { height: 100%; padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
 .tree-panel > * { flex-shrink: 0; }
@@ -149,6 +187,10 @@
   .tree-sheet-close, .tree-sheet-toggle { display: inline-flex; }
   .tree-sheet-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
   .tree-panel { max-height: min(74dvh, 680px); }
+  .tree-notes-sheet.is-open { height: min(74dvh, 680px); }
+  .tree-notes-icon { width: 40px; height: 40px; }
+  .tree-note-pin { margin-top: 12px; }
+  .tree-note-menu button { min-height: 40px; }
 }
 @media (max-width: 600px) {
   .tree-heading-actions, .tree-toolbar .button span { font-size: .85rem; }

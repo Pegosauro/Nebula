@@ -22,6 +22,7 @@ export type CharacteristicKind = "own" | "acquired";
 
 export interface CategoryTextStyle { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; categoryColor?: boolean }
 export interface TreeCategory { id: string; name: string; color: string; order: number; textStyle?: CategoryTextStyle }
+export interface TreeNote { id: string; title: string; body: string; categoryId: string | null; pinned: boolean }
 export interface ExternalTableObject { id: string; type: "externalTable"; order: number; tableName: string }
 export interface CharacteristicObject { id: string; type: "characteristic"; order: number; kind: CharacteristicKind; code: string; description: string }
 export type TreeObject = ExternalTableObject | CharacteristicObject;
@@ -46,6 +47,7 @@ export interface Tree {
   codeStep?: number;
   categories: TreeCategory[];
   nodes: TreeNode[];
+  notes?: TreeNote[];
 }
 export interface TreeIssue { message: string; nodeId?: string }
 export type TreeFailure = { ok: false; error: string };
@@ -414,9 +416,15 @@ export function moveCategory(tree: Tree, id: string, delta: number): TreeSuccess
 export function categoryUsage(tree: Tree, categoryId: string): TreeNode[] {
   return tree.nodes.filter(node => (node.parentId == null || node.categoryMode === "own") && node.categoryId === categoryId);
 }
-/** `replacementId` omesso blocca l'eliminazione se la categoria è usata. `null` la toglie dai nodi. */
+export function treeNoteCategoryUsage(tree: Tree, categoryId: string): number {
+  return tree.notes?.filter(note => note.categoryId === categoryId).length ?? 0;
+}
+/** `replacementId` omesso blocca l'eliminazione se la categoria è usata. `null` rimuove le associazioni. */
 export function deleteCategory(tree: Tree, categoryId: string, replacementId?: string | null): TreeSuccess | TreeFailure {
   const used = categoryUsage(tree, categoryId);
+  if (replacementId === undefined && treeNoteCategoryUsage(tree, categoryId)) {
+    return { ok: false, error: "Categoria usata nelle note dell’albero: scegli con cosa sostituirla o se toglierla" };
+  }
   if (used.length && replacementId === undefined) {
     return { ok: false, error: `Categoria usata da ${used.length} ${used.length === 1 ? "nodo" : "nodi"} con categorie proprie: scegli con cosa sostituirla o se toglierla` };
   }
@@ -426,9 +434,42 @@ export function deleteCategory(tree: Tree, categoryId: string, replacementId?: s
     if (node.categoryId !== categoryId) continue;
     node.categoryId = replacementId ?? null;
   }
+  for (const note of next.notes ?? []) {
+    if (note.categoryId === categoryId) note.categoryId = replacementId ?? null;
+  }
   next.categories = next.categories.filter(category => category.id !== categoryId).sort((a, b) => a.order - b.order);
   next.categories.forEach((category, order) => { category.order = order; });
   return { ok: true, tree: next };
+}
+
+export type TreeNoteFields = Omit<TreeNote, "id">;
+
+export function addTreeNote(tree: Tree, fields: Pick<TreeNoteFields, "title" | "body" | "categoryId">): TreeSuccess<{ note: TreeNote }> | TreeFailure {
+  const note: TreeNote = { ...fields, id: uid(), title: fields.title.trim(), pinned: false };
+  const error = treeNoteError(tree, note);
+  if (error) return { ok: false, error };
+  return { ok: true, tree: { ...tree, notes: [note, ...(tree.notes ?? [])] }, note };
+}
+
+export function updateTreeNote(tree: Tree, id: string, patch: Partial<TreeNoteFields>): TreeSuccess | TreeFailure {
+  const previous = tree.notes?.find(note => note.id === id);
+  if (!previous) return { ok: false, error: "La nota non è più disponibile." };
+  const note = { ...previous, ...patch, title: (patch.title ?? previous.title).trim() };
+  const error = treeNoteError(tree, note);
+  if (error) return { ok: false, error };
+  if (note.title === previous.title && note.body === previous.body && note.categoryId === previous.categoryId && note.pinned === previous.pinned) return { ok: true, tree };
+  return { ok: true, tree: { ...tree, notes: tree.notes?.map(item => item.id === id ? note : item) } };
+}
+
+export function removeTreeNote(tree: Tree, id: string): Tree {
+  if (!tree.notes?.some(note => note.id === id)) return tree;
+  return { ...tree, notes: tree.notes.filter(note => note.id !== id) };
+}
+
+function treeNoteError(tree: Tree, note: TreeNote): string | undefined {
+  if (!note.title) return "Inserisci il titolo della nota.";
+  if (note.categoryId !== null && !tree.categories.some(category => category.id === note.categoryId)) return "La categoria non è più disponibile.";
+  return undefined;
 }
 
 export type ObjectDraft =
@@ -647,6 +688,17 @@ export function inspectTree(tree: Tree): { errors: TreeIssue[]; warnings: TreeIs
     if (category?.id) categoryIds.add(category.id);
     if (category && !isPaletteColor(category.color) && !legacyCategoryColors.has(category.color)) warnings.push({ message: `Colore di «${category.name}» fuori tavolozza` });
   }
+  if (tree.notes !== undefined && !Array.isArray(tree.notes)) issue(errors, "notes deve essere una lista");
+  const noteIds = new Set<string>();
+  for (const note of Array.isArray(tree.notes) ? tree.notes : []) {
+    if (!note || typeof note.id !== "string" || !note.id.trim() || noteIds.has(note.id)) issue(errors, "Identificativo nota mancante o duplicato");
+    if (!note || typeof note.title !== "string" || !note.title.trim() || typeof note.body !== "string" || typeof note.pinned !== "boolean") {
+      issue(errors, "Nota dell’albero non valida");
+      continue;
+    }
+    noteIds.add(note.id);
+    if (note.categoryId !== null && !categoryIds.has(note.categoryId)) issue(errors, `Categoria inesistente nella nota «${note.title}»`);
+  }
   const codes = new Map<string, TreeNode>();
   for (const node of tree.nodes) {
     if (!node?.id) continue;
@@ -759,6 +811,7 @@ export function parseTree(text: string): Tree {
   };
   if (typeof body.codeSeparator === "string") tree.codeSeparator = body.codeSeparator;
   if (typeof body.codeStep === "number") tree.codeStep = body.codeStep;
+  if (body.notes !== undefined) tree.notes = body.notes as TreeNote[];
   if (typeof tree.title !== "string" || !tree.title) {
     const report = inspectTree({ ...tree, title: tree.title || " " });
     if (!tree.title) report.errors.unshift({ message: "Titolo mancante" });
@@ -793,6 +846,7 @@ export function canonicalTree(tree: Tree): Tree {
   };
   if (tree.codeSeparator != null && tree.codeSeparator !== "-") canonical.codeSeparator = tree.codeSeparator;
   if (tree.codeStep != null && tree.codeStep !== 2) canonical.codeStep = tree.codeStep;
+  if (tree.notes?.length) canonical.notes = tree.notes.map(({ id, title, body, categoryId, pinned }) => ({ id, title, body, categoryId, pinned }));
   return canonical;
 }
 export function newTree(title: string, rootCode: string, rootName: string): Tree {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Download, ListTree, Move, Plus, Redo2, Save, Search, Undo2, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Download, FileText, ListTree, Move, Plus, Redo2, Save, Search, Undo2, X } from "lucide-react";
 import { vaultService } from "../vault/vaultService";
 import { saveStatusLabel, saveStatusTone, treeSaveStatus } from "../workspace/saveStatus";
 import { CategoryDialog } from "./CategoryDialog";
@@ -9,11 +9,12 @@ import type { ObjectListKind } from "./InlineObjects";
 import { TreeOutline, type InlineField, type NodeDraft, type RenameDraft } from "./TreeOutline";
 import { buildOutline } from "./outline";
 import { TreeFilterMenu } from "./TreeFilterMenu";
+import { TreeNotesPanel } from "./TreeNotesPanel";
 import { CategoryChangeDialog, type CategoryChange } from "./CategoryChangeDialog";
 import {
-  addCategory, addChild, addSibling, addSiblingReason, childrenOf, deleteCategory, deleteConfirmText, deleteNode, deleteNodeError, descendantCount, descendants, dropDestination,
-  inspectTree, moveCategory, moveCommandReason, nodeById, planMove, proposeChildCode, removeObject,
-  reorderSibling, setNodesCategory, updateCategory, updateNode, upsertObject, type DropZone, type MovePlan, type Tree, type TreeObject,
+  addCategory, addChild, addSibling, addSiblingReason, addTreeNote, childrenOf, deleteCategory, deleteConfirmText, deleteNode, deleteNodeError, descendantCount, descendants, dropDestination,
+  inspectTree, moveCategory, moveCommandReason, nodeById, planMove, proposeChildCode, removeObject, removeTreeNote,
+  reorderSibling, setNodesCategory, updateCategory, updateNode, updateTreeNote, upsertObject, type DropZone, type MovePlan, type Tree, type TreeNoteFields, type TreeObject,
 } from "./model";
 import { serializeTreeFile } from "./serializeTree";
 import { ImportNodesDialog } from "./ImportNodesDialog";
@@ -43,6 +44,9 @@ export default function TreeView({ path }: { path: string }) {
   const [categoryChange, setCategoryChange] = useState<CategoryChange | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const notesButton = useRef<HTMLButtonElement>(null);
+  const notesPanelId = useId();
   const [movingId, setMovingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<MoveNotice | null>(null);
   const [renamedIds, setRenamedIds] = useState<string[]>([]);
@@ -249,7 +253,7 @@ export default function TreeView({ path }: { path: string }) {
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!tree) return;
     const target = event.target as HTMLElement;
-    if (target.closest("dialog")) return;
+    if (target.closest("dialog, .tree-notes")) return;
     const typing = target.matches("input, textarea, select");
     if (event.key === "Escape") { if (menu) { setMenu(null); return; } cancelDraft(); return; }
     const immediateField = target.matches('[aria-label="Nome del nodo"], [aria-label="Note del nodo"]');
@@ -361,14 +365,27 @@ export default function TreeView({ path }: { path: string }) {
     link.click();
     URL.revokeObjectURL(url);
   };
+  const changeNote = (id: string, patch: Partial<TreeNoteFields>, label: string) => {
+    const current = liveTree();
+    if (!current) return "La struttura non è più disponibile.";
+    const result = updateTreeNote(current, id, patch);
+    if (!result.ok) return result.error;
+    if (result.tree !== current) commit(result.tree, label);
+    return undefined;
+  };
+  const closeNotes = () => {
+    setNotesOpen(false);
+    notesButton.current?.focus();
+  };
   return (
-    <div className="tree-workspace" onKeyDown={onKeyDown}>
+    <div className={`tree-workspace${notesOpen ? " has-tree-notes" : ""}`} onKeyDown={onKeyDown}>
       <section className="tree-main" aria-label="Albero">
         <header className="tree-heading">
           <ListTree size={22} />
           <div className="tree-heading-text"><h1>{tree.title}</h1><p>{path} · {levelCount} nodi di primo livello</p></div>
           <span className={`config-save-state save-status is-${saveStatusTone(saveStatus)}`} role="status">{saveStatusLabel(saveStatus)}</span>
           <div className="tree-heading-actions">
+            <button type="button" ref={notesButton} className="button tree-notes-toggle" aria-expanded={notesOpen} aria-controls={notesOpen ? notesPanelId : undefined} onMouseDown={keepEditingFocus} onClick={() => { dismissUnsavedInline(); setNotesOpen(open => !open); }}><FileText size={15} />Note</button>
             <button type="button" className="button" onMouseDown={keepEditingFocus} onClick={() => { dismissUnsavedInline(); download(); }}><Download size={15} />Esporta</button>
             <button type="button" className="button button-primary" disabled={session.saving || session.conflict} onMouseDown={keepEditingFocus} onClick={() => { dismissUnsavedInline(); void useTreeStore.getState().save(path); }}><Save size={15} />Salva</button>
           </div>
@@ -400,7 +417,7 @@ export default function TreeView({ path }: { path: string }) {
           <button type="button" className={`button ${moveEnabled ? "button-primary" : ""}`} aria-pressed={moveEnabled} onClick={() => { dismissUnsavedInline(); setMoveEnabled(value => !value); setMovingId(null); }}><Move size={15} />Modalità spostamento</button>
           {moveEnabled && <button type="button" className="button" disabled={Boolean(moveCommandReason(tree, selected.id))} onClick={() => { dismissUnsavedInline(); openMove(selected.id); }}>Sposta in…</button>}
 
-          <button type="button" className="button tree-sheet-toggle" onMouseDown={keepEditingFocus} onClick={() => { dismissUnsavedInline(); setSheet(value => !value); }}>{sheet ? "Chiudi scheda" : "Scheda nodo"}</button>
+          <button type="button" className="button tree-sheet-toggle" onMouseDown={keepEditingFocus} onClick={() => { dismissUnsavedInline(); setSheet(value => notesOpen || !value); setNotesOpen(false); }}>{sheet && !notesOpen ? "Chiudi scheda" : "Scheda nodo"}</button>
         </div>
         {draftError && !adding && !renaming && <p role="alert" className="config-error">{draftError}</p>}
         {notice && <MoveBanner notice={notice} canUndo={session.undoStack.length > 0} onToggle={() => setNotice({ ...notice, open: !notice.open })} onUndo={() => travel()} onClose={() => setNotice(null)} />}
@@ -410,7 +427,29 @@ export default function TreeView({ path }: { path: string }) {
         {report.warnings.length > 0 && <details className="tree-warnings"><summary>{report.warnings.length} {report.warnings.length === 1 ? "avviso" : "avvisi"}, il salvataggio non è bloccato</summary><ul>{report.warnings.map(issue => <li key={`${issue.nodeId}:${issue.message}`}><button type="button" className="tree-link" onClick={() => issue.nodeId && persist({ selectedId: issue.nodeId })}>{issue.message}</button></li>)}</ul></details>}
         <p className="tree-keys">↑↓ seleziona · Shift + clic seleziona più nodi · ←→ espandi · * ramo · Ins figlio · Invio fratello · F2 rinomina il nome · clic fuori annulla · Canc elimina · Modalità spostamento: trascina o Alt ↑↓ riordina · Ctrl M sposta · Ctrl Z annulla · Ctrl Y ripristina · Ctrl F cerca · Ctrl O nuova caratteristica</p>
       </section>
-      <div className={`tree-sheet ${sheet ? "is-open" : ""}`}>
+      {notesOpen ? <div className="tree-sheet tree-notes-sheet is-open">
+        <TreeNotesPanel id={notesPanelId} tree={tree} onClose={closeNotes}
+          onSave={(id, fields) => {
+            if (id) {
+              const error = changeNote(id, { title: fields.title, body: fields.body }, "Modifica nota dell’albero");
+              return error ? { error } : { id };
+            }
+            const current = liveTree();
+            if (!current) return { error: "La struttura non è più disponibile." };
+            const result = addTreeNote(current, fields);
+            if (!result.ok) return { error: result.error };
+            commit(result.tree, "Aggiungi nota dell’albero");
+            return { id: result.note.id };
+          }}
+          onChange={(id, patch) => changeNote(id, patch, patch.pinned === undefined ? "Categoria nota dell’albero" : "Puntina nota dell’albero")}
+          onDelete={id => {
+            const current = liveTree();
+            if (!current) return;
+            const next = removeTreeNote(current, id);
+            if (next !== current) commit(next, "Elimina nota dell’albero");
+          }}
+        />
+      </div> : <div className={`tree-sheet ${sheet ? "is-open" : ""}`}>
         <button type="button" className="tree-sheet-close" aria-label="Chiudi scheda" onClick={() => setSheet(false)}><X size={16} /></button>
         {selectedIds.size > 1 ? <MultiNodePanel tree={tree} ids={[...selectedIds]} onCategory={applyCategory} onManageCategories={() => setCategoriesOpen(true)} onClear={() => selectNode(selected.id)} /> : <NodePanel
           tree={tree}
@@ -438,7 +477,7 @@ export default function TreeView({ path }: { path: string }) {
           focusList={objectFocus?.nodeId === selected.id ? objectFocus.list : undefined}
           focusToken={objectFocus?.nodeId === selected.id ? objectFocus.token : undefined}
         />}
-      </div>
+      </div>}
       {importOpen && <ImportNodesDialog tree={tree} parentId={selected.id} onClose={() => setImportOpen(false)} onImport={(parentId, text, options) => {
         const current = liveTree();
         if (!current) return "La struttura non è più disponibile.";

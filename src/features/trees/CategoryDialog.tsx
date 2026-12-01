@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Baseline, Bold, ChevronDown, ChevronUp, Italic, Plus, Strikethrough, Trash2, Underline, X } from "lucide-react";
 import { ColorPalette } from "../../components/ui/ColorPalette";
-import { categoryColors, categoryUsage, defaultCategoryColor, readableOn, type CategoryTextStyle, type Tree, type TreeCategory } from "./model";
+import { categoryColors, categoryUsage, defaultCategoryColor, readableOn, treeNoteCategoryUsage, type CategoryTextStyle, type Tree, type TreeCategory } from "./model";
 
 interface CategoryDialogProps {
   tree: Tree;
@@ -25,6 +25,8 @@ export function CategoryDialog({ tree, onClose, rename, recolor, format, move, r
   const ordered = [...tree.categories].sort((a, b) => a.order - b.order);
   const deleting = ordered.find(category => category.id === pendingDelete);
   const used = deleting ? categoryUsage(tree, deleting.id) : [];
+  const notesUsing = deleting ? treeNoteCategoryUsage(tree, deleting.id) : 0;
+  const usage = [used.length && `${used.length} ${used.length === 1 ? "nodo" : "nodi"}`, notesUsing && `${notesUsing} ${notesUsing === 1 ? "nota dell’albero" : "note dell’albero"}`].filter(Boolean).join(" e ");
   useEffect(() => {
     const dialog = dialogRef.current;
     if (typeof dialog?.showModal === "function") dialog.showModal();
@@ -52,19 +54,19 @@ export function CategoryDialog({ tree, onClose, rename, recolor, format, move, r
           </ol>
           {deleting && (
             <div className="tree-delete-box" role="group" aria-label={`Elimina ${deleting.name}`}>
-              <strong>{used.length ? `«${deleting.name}» è usata da ${used.length} ${used.length === 1 ? "nodo" : "nodi"} con categorie proprie.` : `Eliminare «${deleting.name}»?`}</strong>
-              {used.length > 0 && <p>Scegli la categoria di sostituzione per questi nodi: {used.map(node => node.code).join(", ")}.</p>}
-              {used.length > 0 && (
+              <strong>{usage ? `«${deleting.name}» è usata da ${usage}.` : `Eliminare «${deleting.name}»?`}</strong>
+              {used.length > 0 && <p>Nodi interessati: {used.map(node => node.code).join(", ")}.</p>}
+              {usage && (
                 <label>Sostituzione
                   <select value={replacement} onChange={event => setReplacement(event.target.value)}>
-                    <option value="">Togli dai nodi</option>
+                    <option value="">{notesUsing ? "Rimuovi l’associazione" : "Togli dai nodi"}</option>
                     {ordered.filter(category => category.id !== deleting.id).map(category => <option key={category.id} value={category.id}>Sostituisci con {category.name}</option>)}
                   </select>
                 </label>
               )}
               <div className="tree-row-actions">
                 <button type="button" className="button" onClick={() => setPendingDelete(undefined)}>Annulla</button>
-                <button type="button" className="button tree-danger" onClick={() => { const failure = remove(deleting.id, used.length ? replacement || null : null); if (failure) setError(failure); else setPendingDelete(undefined); }}>Elimina categoria</button>
+                <button type="button" className="button tree-danger" onClick={() => { const failure = remove(deleting.id, usage ? replacement || null : null); if (failure) setError(failure); else setPendingDelete(undefined); }}>Elimina categoria</button>
               </div>
             </div>
           )}
