@@ -1,3 +1,4 @@
+import { isVaultTrashFile } from "../../domain/vaultTrash";
 import { configTitle, isConfiguratorPath } from "../configurator/model";
 import { isTreePath, treeTitle } from "../trees/model";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -140,7 +141,7 @@ function TreeNode({ entry, depth, expanded, openedByClick, toggle, menuPath, set
           <button type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "rename", entry }); }}><Pencil size={15} />Rinomina</button>
           {!isDirectory && entry.extension === ".md" ? <button type="button" role="menuitem" disabled={duplicating} onClick={() => { setMenuPath(undefined); onAction({ type: "duplicate", entry }); }}><Copy size={15} />Duplica nota</button> : null}
           <button type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "move", entry }); }}><FolderInput size={15} />Sposta in…</button>
-          <button className="is-danger" type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "delete", entry }); }}><Trash2 size={15} />Elimina</button>
+          <button className="is-danger" type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "delete", entry }); }}><Trash2 size={15} />{isVaultTrashFile(entry) ? "Sposta nel Cestino" : "Elimina"}</button>
         </div>
       ) : null}
       {isExpanded && children && childCount > 0 && (

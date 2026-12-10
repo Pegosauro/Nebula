@@ -1,3 +1,4 @@
+import { trashTask } from "../trash/vaultTrash";
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CalendarDays, ChevronDown, Clock3, Folder, Grid2X2, GripVertical, Inbox, List, Plus, Zap } from "lucide-react";
 import type { VaultEntry } from "../../domain/vault";
@@ -201,8 +202,8 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
       {selected && <TaskDetail key={selected.id} task={selected} groups={groups} notes={notes} tomorrow={tomorrow}
         onClose={() => session.layout.setState({ selectedId: undefined })} onChange={update => changeTask(selected.id, update)}
         onOpenNote={entry => useWorkspaceStore.getState().openEntry(entry)}
-        onDelete={() => {
-          session.change(current => ({ ...current, tasks: current.tasks.filter(task => task.id !== selected.id) }));
+        onDelete={async () => {
+          await trashTask(vaultId, selected.id);
           session.layout.setState({ selectedId: undefined });
         }} />}
     </div>}

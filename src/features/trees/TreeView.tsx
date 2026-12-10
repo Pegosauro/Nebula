@@ -9,7 +9,7 @@ import type { ObjectListKind } from "./InlineObjects";
 import { TreeOutline, type InlineField, type NodeDraft, type RenameDraft } from "./TreeOutline";
 import { buildOutline } from "./outline";
 import { TreeFilterMenu } from "./TreeFilterMenu";
-import { trashTreeNote } from "./treeNoteTrash";
+import { trashTreeNote } from "../trash/vaultTrash";
 import { TreeNotesPanel } from "./TreeNotesPanel";
 import { CategoryChangeDialog, type CategoryChange } from "./CategoryChangeDialog";
 import {

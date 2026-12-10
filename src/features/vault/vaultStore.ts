@@ -1,3 +1,5 @@
+import { archiveVaultFile } from "../trash/vaultTrash";
+import { isVaultTrashFile } from "../../domain/vaultTrash";
 import { flushTaskSession, reloadTaskSession, updateLinkedTaskPaths } from "../tasks/taskSession";
 import { useConfiguratorStore } from "../configurator/configuratorStore";
 import { useTreeStore } from "../trees/treeStore";
@@ -56,6 +58,7 @@ interface VaultState {
   createFolder: (parentPath: string, name: string) => Promise<string>;
   renameEntry: (entry: VaultEntry, name: string) => Promise<string>;
   moveEntry: (entry: VaultEntry, targetDirectoryPath: string) => Promise<string>;
+  acceptRestoredSnapshot: (snapshot: VaultSnapshot) => void;
   deleteEntry: (entry: VaultEntry) => Promise<void>;
   setFolderOpeningNote: (path: string, enabled: boolean) => Promise<void>;
   clearError: () => void;
@@ -430,11 +433,21 @@ export const useVaultStore = create<VaultState>((set, get) => {
         return failMutation(error);
       }
     },
+    acceptRestoredSnapshot: snapshot => {
+      completeMutation(snapshot);
+      void useKnowledgeStore.getState().rebuild(snapshot);
+    },
     deleteEntry: async (entry) => {
       try {
         if (!await useConfiguratorStore.getState().flush(entry.path)) throw new Error("Risolvi il salvataggio del configuratore prima di eliminare l'elemento.");
         if (!await useTreeStore.getState().flush(entry.path)) throw new Error("Risolvi il salvataggio della struttura prima di eliminare l'elemento.");
-        const snapshot = await service.delete(entry);
+        if (entry.path.split("/").some(segment => segment.startsWith("."))) throw new Error("Elemento tecnico protetto.");
+        const vaultId = get().activeVaultId;
+        if (!vaultId) throw new Error("Il Vault non è disponibile.");
+        if (isVaultTrashFile(entry) && !await useDocumentStore.getState().flushPaths(entry.path)) {
+          throw new Error("Salva o risolvi il conflitto del documento prima di spostarlo nel Cestino.");
+        }
+        const snapshot = isVaultTrashFile(entry) ? await archiveVaultFile(vaultId, entry) : await service.delete(entry);
         useConfiguratorStore.getState().remove(entry.path);
         useTreeStore.getState().remove(entry.path);
         completeMutation(snapshot);

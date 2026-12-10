@@ -270,16 +270,23 @@
   border-color: var(--danger); color: #fff;
 }
 .tree-trash-dialog .tree-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 72%, #59132d); }
-.tree-trash-row.is-disintegrating {
-  min-height: 113px; background: var(--danger-soft); border-color: transparent;
-  pointer-events: none; animation: tree-trash-row-fade 260ms ease-out forwards;
+.tree-trash-fragments { position: relative; list-style: none; pointer-events: none; }
+.tree-trash-fragment {
+  position: absolute; overflow: hidden;
+  animation: tree-trash-break 680ms var(--delay) cubic-bezier(.28,.15,.35,1) both;
 }
-.tree-trash-particle {
-  position: absolute; width: var(--size); height: var(--size); border-radius: 1px;
-  background: var(--ink); animation: tree-trash-disperse 420ms var(--delay) ease-out both;
+@keyframes tree-trash-break {
+  0%, 8% { transform: translate(0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)); opacity: 0; }
 }
-@keyframes tree-trash-row-fade { to { background: transparent; } }
-@keyframes tree-trash-disperse { to { transform: translate(var(--dx), var(--dy)) rotate(120deg); opacity: 0; } }
+.trash-item-kind {
+  display: inline-block; min-width: 44px; margin-right: 8px; padding: 3px 5px; border-radius: 4px;
+  color: var(--text-primary); background: var(--accent-soft); font-size: .67rem; text-align: center; text-transform: uppercase;
+}
+.trash-item-md { background: color-mix(in srgb, #278dab 25%, var(--bg-panel)); }
+.trash-item-nota { background: color-mix(in srgb, #338763 27%, var(--bg-panel)); }
+.trash-item-task { background: color-mix(in srgb, #b17f29 29%, var(--bg-panel)); }
+.tree-trash-body > .trash-restore-notice { margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: color-mix(in srgb, #298450 18%, var(--bg-panel)); color: var(--text-primary); }
 @media (prefers-reduced-motion: reduce) {
-  .tree-trash-row.is-disintegrating, .tree-trash-particle { animation: none; }
+  .tree-trash-fragment { animation: none; }
 }

@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function openTree(page: Page) {
@@ -108,11 +109,9 @@ test("mostra le note per esteso e conserva testo, categorie e puntine nel Vault"
   await actions.click();
   await expect(menu.getByRole("menuitemradio", { name: "Installazione", checked: true })).toBeVisible();
   await menu.getByRole("menuitem", { name: "Sposta nel Cestino" }).click();
-  const deletion = page.getByRole("dialog", { name: "Sposta nel Cestino" });
-  await deletion.getByRole("button", { name: "Sposta nel Cestino" }).click();
   await expect(card).toHaveCount(0);
   await page.getByRole("button", { name: "Cestino", exact: true }).click();
-  await page.getByRole("dialog", { name: "Cestino", exact: true }).getByRole("button", { name: "Ripristina" }).click();
+  await page.getByRole("dialog", { name: "Cestino del Vault", exact: true }).getByRole("button", { name: "Ripristina" }).click();
   await expect(card).toContainText("Controllare anche la quota finale.");
   expect(consoleErrors).toEqual([]);
 });
@@ -143,9 +142,8 @@ test("puoi selezionare il testo trascinando oltre il dialogo senza chiuderlo", a
 async function moveNoteToTrash(page: Page, title: string) {
   await page.getByRole("button", { name: `Azioni per ${title}` }).click();
   await page.getByRole("menuitem", { name: "Sposta nel Cestino" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sposta nel Cestino" });
-  await dialog.getByRole("button", { name: "Sposta nel Cestino" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Sposta nel Cestino" })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: title, exact: true })).toHaveCount(0);
 }
 
 async function markdownFiles(page: Page) {
@@ -174,7 +172,7 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
   expect(Object.keys(markdown).length).toBeGreaterThan(0);
   const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
   const badge = page.locator(".rail-trash-icon .rail-trash-badge");
-  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Cestino del Vault", exact: true });
   await expect(trash).toHaveCount(0);
   await addNote(page, "Misura Alfa", "Testo sintetico Alfa", "Dimensioni");
   await page.getByRole("button", { name: "Azioni per Misura Alfa" }).click();
@@ -182,9 +180,20 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
   await addNote(page, "Misura Beta", "Testo sintetico Beta");
   await moveNoteToTrash(page, "Misura Alfa");
   await moveNoteToTrash(page, "Misura Beta");
-  await expect(trash).toHaveAccessibleDescription("2 note");
+  await expect(trash).toHaveAccessibleDescription("2 elementi");
   await expect(page.locator(".rail-footer button").last()).toHaveAccessibleName("Impostazioni");
   await expect(page.locator(".rail-footer button").nth(1)).toHaveAccessibleName("Cestino");
+
+  // Existing installations stored note records without the kind discriminator.
+  await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    const archive = await (await root.getDirectoryHandle(".nebula")).getFileHandle("tree-note-trash.json");
+    const legacy = JSON.parse(await (await archive.getFile()).text());
+    for (const item of legacy.entries) delete item.kind;
+    const writer = await archive.createWritable();
+    await writer.write(JSON.stringify(legacy));
+    await writer.close();
+  });
 
   await page.reload();
   await openNotes(page);
@@ -195,12 +204,12 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
   const erase = beta.getByRole("button", { name: "Elimina definitivamente" });
   await erase.click();
   await expect(dialog.getByRole("button", { name: "Annulla" })).toBeFocused();
-  await expect(beta).toContainText("non potrà più essere ripristinata");
+  await expect(beta).toContainText("non potrà più essere ripristinato");
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(dialog).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath("cestino-conferma-1280.png") });
 
-  const warning = beta.getByText(/non potrà più essere ripristinata/);
+  const warning = beta.getByText(/non potrà più essere ripristinato/);
   const textBounds = await warning.evaluate(element => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -214,10 +223,10 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
   await page.mouse.move(modalBounds.x - 8, textBounds.y + 8, { steps: 12 });
   await page.mouse.up();
   await expect(dialog).toBeVisible();
-  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain("ripristinata");
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain("ripristinato");
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.keyboard.press("Control+c");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("ripristinata");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("ripristinato");
   await dialog.getByRole("button", { name: "Annulla" }).click();
   await expect(erase).toBeFocused();
   await expect(badge).toHaveText("2");
@@ -237,9 +246,28 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
   await expect(dialog).toBeInViewport();
   await expect(erase).toHaveCSS("color", "rgb(255, 255, 255)");
   await page.screenshot({ path: testInfo.outputPath("cestino-conferma-1920.png") });
+  const cdp = await page.context().newCDPSession(page);
+  const frames: string[] = [];
+  cdp.on("Page.screencastFrame", frame => {
+    frames.push(frame.data);
+    void cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
+  });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, maxWidth: 1440, maxHeight: 900, everyNthFrame: 1 });
   await erase.click();
-  await expect(dialog.locator(".tree-trash-particle").first()).toBeAttached();
+  const fragments = dialog.locator(".tree-trash-fragment");
+  await expect(fragments.first()).toContainText("Eliminare «Misura Beta»?");
+  await expect(fragments.first()).toContainText("Elimina definitivamente");
+  const fragmentsData = await fragments.evaluateAll(elements => elements.slice(0, 4).map(element => ({
+    width: element.getBoundingClientRect().width,
+    crop: getComputedStyle(element).overflow,
+    contentWidth: element.firstElementChild!.getBoundingClientRect().width,
+  })));
+  expect(fragmentsData).toHaveLength(4);
+  expect(fragmentsData.every(fragment => fragment.crop === "hidden" && fragment.contentWidth > fragment.width * 8)).toBe(true);
   await expect(dialog).toBeHidden();
+  await cdp.send("Page.stopScreencast");
+  expect(frames.length).toBeGreaterThan(4);
+  await Promise.all(frames.map((frame, index) => writeFile(testInfo.outputPath(`frammenti-${String(index).padStart(2, "0")}.jpg`), Buffer.from(frame, "base64"))));
   await expect(trash).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Impostazioni" })).toBeFocused();
   const restored = page.getByRole("article", { name: "Misura Alfa" });
@@ -264,7 +292,7 @@ test("mantiene la nota quando la cancellazione fallisce e salta le particelle co
   await moveNoteToTrash(page, "Nota sintetica");
   const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
   await trash.click();
-  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Cestino del Vault", exact: true });
   const erase = dialog.getByRole("button", { name: "Elimina definitivamente" });
   await erase.click();
   await page.evaluate(() => {
@@ -282,12 +310,12 @@ test("mantiene la nota quando la cancellazione fallisce e salta le particelle co
   await expect(dialog.getByRole("alert")).toContainText("Salvataggio simulato non riuscito");
   await expect(dialog.getByText("Eliminare «Nota sintetica»?")).toBeVisible();
   await expect(page.locator(".rail-trash-icon .rail-trash-badge")).toHaveText("1");
-  await expect(dialog.locator(".tree-trash-particle")).toHaveCount(0);
+  await expect(dialog.locator(".tree-trash-fragment")).toHaveCount(0);
   await page.evaluate(() => {
     const observer = new MutationObserver(records => {
       for (const record of records) {
         for (const node of record.addedNodes) {
-          if (node instanceof Element && (node.matches(".tree-trash-particle") || node.querySelector(".tree-trash-particle"))) {
+          if (node instanceof Element && (node.matches(".tree-trash-fragment") || node.querySelector(".tree-trash-fragment"))) {
             document.body.dataset.sawTrashParticles = "true";
           }
         }
@@ -322,9 +350,9 @@ test("conserva una nota con origine mancante e la fa scadere dopo sette giorni",
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
   await trash.click();
-  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Cestino del Vault", exact: true });
   const orphan = dialog.getByRole("listitem").filter({ hasText: "Nota orfana" });
-  await expect(orphan.getByText(/Struttura di origine non disponibile/)).toBeVisible();
+  await expect(orphan.getByRole("button", { name: "Ripristina in una nuova struttura" })).toBeVisible();
   await orphan.getByRole("button", { name: "Ripristina in una nuova struttura" }).click();
   await expect(orphan).toHaveCount(0);
   await expect(page.locator(".rail-trash-icon .rail-trash-badge")).toHaveText("1");

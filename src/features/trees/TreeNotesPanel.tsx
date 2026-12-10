@@ -7,7 +7,7 @@ import type { Tree, TreeCategory, TreeNote, TreeNoteFields } from "./model";
 type NoteInput = Pick<TreeNoteFields, "title" | "body" | "categoryId">;
 type SaveResult = { id: string } | { error: string };
 type OpenMenu = { id: string; anchor: HTMLButtonElement };
-type NoteDialog = { kind: "new" } | { kind: "edit" | "delete"; note: TreeNote };
+type NoteDialog = { kind: "new" } | { kind: "edit"; note: TreeNote };
 const normalize = (value: string) => value.toLocaleLowerCase("it").normalize("NFD").replace(/\p{M}/gu, "");
 
 interface TreeNotesPanelProps {
@@ -21,7 +21,6 @@ interface TreeNotesPanelProps {
 
 export function TreeNotesPanel({ id, tree, onClose, onSave, onChange, onDelete }: TreeNotesPanelProps) {
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string>();
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [menu, setMenu] = useState<OpenMenu>();
@@ -124,29 +123,20 @@ export function TreeNotesPanel({ id, tree, onClose, onSave, onChange, onDelete }
         onDismiss={closeMenu}
         onPin={() => change(activeNote.id, { pinned: !activeNote.pinned })}
         onCategory={categoryId => change(activeNote.id, { categoryId })}
-        onAction={kind => { menu.anchor.focus({ preventScroll: true }); closeMenu(); setDeleteError(undefined); setDialog({ kind, note: activeNote }); }}
+        onAction={kind => {
+          const note = activeNote;
+          menu.anchor.focus({ preventScroll: true });
+          closeMenu();
+          if (kind === "edit") { setDialog({ kind, note }); return; }
+          if (deleting) return;
+          setDeleting(true);
+          setError(undefined);
+          void onDelete(note.id).then(() => feed.current?.focus()).catch(caught => {
+            setError(caught instanceof Error ? caught.message : "Spostamento nel Cestino non riuscito.");
+          }).finally(() => setDeleting(false));
+        }}
       />}
-      {dialog && dialog.kind !== "delete" && <TreeNoteEditor note={dialog.kind === "edit" ? dialog.note : undefined} categories={categories} onSave={save} onClose={() => setDialog(undefined)} />}
-      {dialog?.kind === "delete" && <EditorDialog title="Sposta nel Cestino" className="tree-dialog" onClose={() => { if (!deleting) setDialog(undefined); }}>
-        <div className="tree-dialog-body">
-          <p>Spostare «{dialog.note.title}» nel Cestino? Potrai ripristinarla per 7 giorni.</p>
-          {deleteError && <p className="config-error" role="alert">{deleteError}</p>}
-        </div>
-        <footer>
-          <button type="button" className="button" disabled={deleting} onClick={() => setDialog(undefined)}>Annulla</button>
-          <button type="button" className="button tree-danger" disabled={deleting} onClick={async () => {
-            setDeleting(true);
-            setDeleteError(undefined);
-            try {
-              await onDelete(dialog.note.id);
-              setDialog(undefined);
-              requestAnimationFrame(() => feed.current?.focus());
-            } catch (error) {
-              setDeleteError(error instanceof Error ? error.message : "Spostamento nel Cestino non riuscito.");
-            } finally { setDeleting(false); }
-          }}>{deleting ? "Spostamento…" : "Sposta nel Cestino"}</button>
-        </footer>
-      </EditorDialog>}
+      {dialog && <TreeNoteEditor note={dialog.kind === "edit" ? dialog.note : undefined} categories={categories} onSave={save} onClose={() => setDialog(undefined)} />}
     </aside>
   );
 }
