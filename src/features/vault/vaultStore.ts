@@ -447,7 +447,15 @@ export const useVaultStore = create<VaultState>((set, get) => {
         if (isVaultTrashFile(entry) && !await useDocumentStore.getState().flushPaths(entry.path)) {
           throw new Error("Salva o risolvi il conflitto del documento prima di spostarlo nel Cestino.");
         }
-        const snapshot = isVaultTrashFile(entry) ? await archiveVaultFile(vaultId, entry) : await service.delete(entry);
+        const documents = () => useDocumentStore.getState().sessions[entry.path]?.content;
+        const trees = () => useTreeStore.getState().sessions[entry.path]?.data;
+        const configurators = () => useConfiguratorStore.getState().sessions[entry.path]?.data;
+        const document = documents(), tree = trees(), configurator = configurators();
+        const snapshot = isVaultTrashFile(entry) ? await archiveVaultFile(vaultId, entry, () => {
+          if (documents() !== document || trees() !== tree || configurators() !== configurator) {
+            throw new Error("Il documento aperto è cambiato. Salvalo prima di riprovare.");
+          }
+        }) : await service.delete(entry);
         useConfiguratorStore.getState().remove(entry.path);
         useTreeStore.getState().remove(entry.path);
         completeMutation(snapshot);

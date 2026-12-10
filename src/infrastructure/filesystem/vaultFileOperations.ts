@@ -352,17 +352,17 @@ export class VaultFileOperations {
     return { file, openingNote: Boolean(marker && await readOpeningNoteName(marker) === file.name) };
   }
 
-  async removeTrashSource(root: FileSystemDirectoryHandle, entry: VaultEntry, expected: File) {
+  async removeTrashSource(root: FileSystemDirectoryHandle, entry: VaultEntry, expected: File, assertUnchanged: () => void) {
     const { file } = await this.readTrashSource(root, entry.path);
     if (file.lastModified !== expected.lastModified || file.size !== expected.size ||
       !await buffersEqual(await file.arrayBuffer(), await expected.arrayBuffer())) throw new ExternalFileConflictError(file);
-    await this.delete(root, entry);
+    await this.delete(root, entry, assertUnchanged);
   }
 
   async restoreTrashFile(root: FileSystemDirectoryHandle, path: string, content: Uint8Array<ArrayBuffer>, openingNote: boolean) {
     if (!isVaultTrashPath(path)) throw new Error("File protetto dal Cestino.");
     const parent = await resolveDirectory(root, dirname(path));
-    const name = validateVaultEntryName(basename(path));
+    const name = basename(path);
     if (await findNameCollision(parent, name)) throw new VaultCollisionError(path);
     const handle = await parent.getFileHandle(name, { create: true });
     try {
@@ -390,14 +390,17 @@ export class VaultFileOperations {
     }
   }
 
-  async delete(root: FileSystemDirectoryHandle, entry: VaultEntry): Promise<void> {
+  async delete(root: FileSystemDirectoryHandle, entry: VaultEntry, assertUnchanged?: () => void): Promise<void> {
     const parentPath = dirname(entry.path);
     const parent = await resolveDirectory(root, parentPath);
     const name = basename(entry.path);
     const existing = await findChild(parent, name);
     if (!existing || existing.kind !== entry.type) throw new VaultEntryNotFoundError(entry.path);
     const restoreOpeningNote = existing.kind === "file" ? await updateOpeningNoteAfterMutation(parent, name) : undefined;
-    try { await parent.removeEntry(name, { recursive: existing.kind === "directory" }); }
+    try {
+      assertUnchanged?.();
+      await parent.removeEntry(name, { recursive: existing.kind === "directory" });
+    }
     catch (error) {
       await restoreOpeningNote?.().catch(() => undefined);
       throw error;

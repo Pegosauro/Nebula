@@ -283,9 +283,9 @@ export class VaultService {
     return this.adapter.readTrashSource(this.requireHandle(), path);
   }
 
-  async removeTrashSource(entry: VaultEntry, expected: File) {
+  async removeTrashSource(entry: VaultEntry, expected: File, assertUnchanged: () => void) {
     const handle = this.requireHandle();
-    await this.write(handle, () => this.adapter.removeTrashSource(handle, entry, expected));
+    await this.write(handle, () => this.adapter.removeTrashSource(handle, entry, expected, assertUnchanged));
     return this.adapter.scan(handle);
   }
 

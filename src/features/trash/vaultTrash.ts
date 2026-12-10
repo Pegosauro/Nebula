@@ -278,7 +278,7 @@ function publishAdded(vaultId: string, entry: TrashEntry) {
   announce(`«${trashTitle(entry)}» spostato nel Cestino.`);
 }
 
-export function archiveVaultFile(vaultId: string, entry: VaultEntry) {
+export function archiveVaultFile(vaultId: string, entry: VaultEntry, assertUnchanged: () => void) {
   if (!isVaultTrashFile(entry)) throw new Error("File protetto dal Cestino.");
   return withTrash(vaultId, async ({ entries, write }) => {
     const { file, openingNote } = await vaultService.readTrashSource(entry.path);
@@ -288,7 +288,7 @@ export function archiveVaultFile(vaultId: string, entry: VaultEntry) {
     };
     await write([...entries, item]);
     active(vaultId);
-    const snapshot = await vaultService.removeTrashSource(entry, file);
+    const snapshot = await vaultService.removeTrashSource(entry, file, assertUnchanged);
     // A pending item remains recoverable after interruption as soon as its source is absent.
     const ready = { ...item, pending: undefined };
     await write([...entries, ready]).catch(() => undefined);

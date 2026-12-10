@@ -82,8 +82,8 @@ export class BrowserVaultAdapter {
     return this.operations.readTrashSource(handle, path);
   }
 
-  removeTrashSource(handle: FileSystemDirectoryHandle, entry: VaultEntry, expected: File) {
-    return this.operations.removeTrashSource(handle, entry, expected);
+  removeTrashSource(handle: FileSystemDirectoryHandle, entry: VaultEntry, expected: File, assertUnchanged: () => void) {
+    return this.operations.removeTrashSource(handle, entry, expected, assertUnchanged);
   }
 
   restoreTrashFile(handle: FileSystemDirectoryHandle, path: string, bytes: Uint8Array<ArrayBuffer>, openingNote: boolean) {

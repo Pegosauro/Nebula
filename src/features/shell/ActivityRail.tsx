@@ -43,11 +43,11 @@ export function ActivityRail() {
   const trash = useVaultTrash();
   const rows = trash.vaultId === vaultId ? trash.rows : [];
   const [deletingLast, setDeletingLast] = useState(false);
-  const displayedCount = rows.length || (deletingLast ? 1 : 0);
   const [openVault, setOpenVault] = useState<string>();
   const settingsButton = useRef<HTMLButtonElement | null>(null);
   const trashButton = useRef<HTMLButtonElement | null>(null);
   const trashOpen = Boolean(vaultId && openVault === vaultId);
+  const displayedCount = rows.length || (deletingLast && trashOpen ? 1 : 0);
   const nextExpiry = rows.reduce((soonest, row) => Math.min(soonest, row.trashedAt + NOTE_RETENTION_MS), Infinity);
   const closeTrash = useCallback(() => {
     setOpenVault(undefined);
