@@ -166,3 +166,36 @@ test("un errore di archivio lascia il file originale e non mostra un successo", 
   await expect(page.getByRole("status").filter({ hasText: "spostato nel Cestino" })).toHaveCount(0);
   expect(parse(await opfs(page, dataPath))).toEqual({ originale: true });
 });
+
+test("il ripristino mantiene la copia quando la cartella di origine è assente", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-desktop");
+  await open(page);
+  const folder = "Cartella prova Cestino";
+  const path = `${folder}/Dati orfani.json`;
+  await opfs(page, path, '{"daRecuperare":true}');
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Inizio", exact: true })).toBeVisible();
+  const directory = files(page).getByRole("button", { name: new RegExp(`^${folder}`) }).first();
+  if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
+  await archiveFile(page, "Dati orfani.json");
+  await page.evaluate(async name => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    await root.removeEntry(name);
+  }, folder);
+  await trash(page).click();
+  await dialog(page).getByRole("button", { name: "Ripristina", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText(folder);
+  await expect(trash(page)).toHaveAccessibleDescription("1 elemento");
+  expect(await page.evaluate(async name => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    try { await root.getDirectoryHandle(name); return true; } catch { return false; }
+  }, folder)).toBe(false);
+  // Recreate the destination explicitly, then verify the archived contents.
+  await page.evaluate(async name => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    await root.getDirectoryHandle(name, { create: true });
+  }, folder);
+  await dialog(page).getByRole("button", { name: "Ripristina", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  expect(parse(await opfs(page, path))).toEqual({ daRecuperare: true });
+});

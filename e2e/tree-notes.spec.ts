@@ -253,18 +253,30 @@ test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e part
     void cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, maxWidth: 1440, maxHeight: 900, everyNthFrame: 1 });
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const fragments = [...document.querySelectorAll(".tree-trash-fragment")].slice(0, 4);
+      if (!fragments.length) return;
+      document.body.dataset.capturedTrashFragments = JSON.stringify(fragments.map(element => ({
+        width: (element as HTMLElement).offsetWidth,
+        crop: getComputedStyle(element).overflow,
+        contentWidth: (element.firstElementChild as HTMLElement).offsetWidth,
+        content: element.textContent,
+      })));
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
   await erase.click();
-  const fragments = dialog.locator(".tree-trash-fragment");
-  await expect(fragments.first()).toContainText("Eliminare «Misura Beta»?");
-  await expect(fragments.first()).toContainText("Elimina definitivamente");
-  const fragmentsData = await fragments.evaluateAll(elements => elements.slice(0, 4).map(element => ({
-    width: element.getBoundingClientRect().width,
-    crop: getComputedStyle(element).overflow,
-    contentWidth: element.firstElementChild!.getBoundingClientRect().width,
-  })));
-  expect(fragmentsData).toHaveLength(4);
-  expect(fragmentsData.every(fragment => fragment.crop === "hidden" && fragment.contentWidth > fragment.width * 8)).toBe(true);
   await expect(dialog).toBeHidden();
+  const fragmentsData = JSON.parse(await page.locator("body").getAttribute("data-captured-trash-fragments") ?? "[]");
+  expect(fragmentsData).toHaveLength(4);
+  for (const fragment of fragmentsData) {
+    expect(fragment.crop).toBe("hidden");
+    expect(fragment.contentWidth).toBeGreaterThan(fragment.width * 8);
+    expect(fragment.content).toContain("Eliminare «Misura Beta»?");
+    expect(fragment.content).toContain("Elimina definitivamente");
+  }
   await cdp.send("Page.stopScreencast");
   expect(frames.length).toBeGreaterThan(4);
   await Promise.all(frames.map((frame, index) => writeFile(testInfo.outputPath(`frammenti-${String(index).padStart(2, "0")}.jpg`), Buffer.from(frame, "base64"))));
