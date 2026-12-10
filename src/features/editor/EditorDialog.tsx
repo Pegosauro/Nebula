@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 
 type Props = {
   title: string;
+  titleIcon?: ReactNode;
   onClose: () => void;
   onEscape?: () => void;
   children: ReactNode;
@@ -13,7 +14,7 @@ type Props = {
   className?: string;
 };
 
-export function EditorDialog({ title, onClose, onEscape = onClose, children, wide = false, anchor, preferSide = false, className = "" }: Props) {
+export function EditorDialog({ title, titleIcon, onClose, onEscape = onClose, children, wide = false, anchor, preferSide = false, className = "" }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const backdrop = useBackdropDismiss(ref, onClose);
   useLayoutEffect(() => {
@@ -39,6 +40,6 @@ export function EditorDialog({ title, onClose, onEscape = onClose, children, wid
   }, [anchor, preferSide]);
   return <dialog ref={ref} className={`editor-dialog ${wide ? "is-wide" : ""} ${anchor ? "is-anchored" : ""} ${className}`} aria-label={title}
     onCancel={event => { event.preventDefault(); onEscape(); }} {...backdrop}>
-    <div className="editor-dialog-inner"><header><h2>{title}</h2><button type="button" aria-label="Chiudi" title="Chiudi (Esc)" onClick={onClose}><X size={19} /></button></header>{children}</div>
+    <div className="editor-dialog-inner"><header>{titleIcon}<h2>{title}</h2><button type="button" aria-label="Chiudi" title="Chiudi (Esc)" onClick={onClose}><X size={19} /></button></header>{children}</div>
   </dialog>;
 }

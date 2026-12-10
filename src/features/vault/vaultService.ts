@@ -1,3 +1,4 @@
+import { openTreeNoteTrashFile } from "../../infrastructure/filesystem/treeNoteTrashFile";
 import { openTaskFile } from "../tasks/taskFile";
 import { isVaultAttachment, readVaultImage, saveVaultImage } from "../../infrastructure/filesystem/vaultImages";
 import { imageTrashDirectory, restoreTrashedImage, trashImageIfUnused } from "../../infrastructure/filesystem/imageTrash";
@@ -276,6 +277,17 @@ export class VaultService {
   saveImage(sourcePath: string, file: File): Promise<string> {
     const handle = this.requireHandle();
     return this.write(handle, () => saveVaultImage(handle, sourcePath, file));
+  }
+
+  treeNoteTrashFile(vaultId: string) {
+    const handle = this.requireHandle();
+    if (vaultId !== this.currentVaultId()) throw new Error("Il Vault è cambiato.");
+    const file = openTreeNoteTrashFile(handle);
+    return {
+      read: file.read,
+      write: (content: string, expected: string | null) =>
+        this.write(handle, () => file.write(content, expected)),
+    };
   }
 
   taskFile(vaultId: string) {

@@ -20,6 +20,7 @@ interface State {
   undo: (path: string) => boolean;
   redo: (path: string) => boolean;
   endEditGroup: (path: string) => void;
+  persistNoteChange: (path: string, transform: (tree: Tree) => Tree, check?: (tree: Tree) => void) => Promise<void>;
   save: (path: string) => Promise<boolean>;
   flush: (path?: string) => Promise<boolean>;
   reset: () => void;
@@ -113,6 +114,38 @@ export const useTreeStore = create<State>((set, get) => ({
     const session = state.sessions[path];
     return session?.historyGroup ? { sessions: { ...state.sessions, [path]: { ...session, historyGroup: undefined } } } : state;
   }),
+  persistNoteChange: async (path, transform, check) => {
+    // Share the save queue with autosave and Vault mutations. Publish only after the write.
+    if (!await get().save(path)) throw new Error(get().sessions[path]?.error ?? "Salvataggio della struttura non riuscito.");
+    const session = get().sessions[path];
+    if (!session) throw new Error("La struttura non è più disponibile.");
+    check?.(session.data);
+    const data = transform(session.data);
+    const currentGeneration = generation;
+    const task = (async () => {
+      const content = serializeTreeFile(data);
+      parseTree(content);
+      const expected = await vaultService.writeText(path, content, session.expected);
+      if (generation !== currentGeneration) return;
+      set(state => {
+        const latest = state.sessions[path];
+        if (!latest) return state;
+        const adjust = (entry: HistoryEntry) => ({ ...entry, data: transform(entry.data) });
+        const meaningful = (entries: HistoryEntry[], current: Tree) => entries
+          .filter((entry, index) => serializeTree(entry.data) !== serializeTree(entries[index + 1]?.data ?? current));
+        const current = transform(latest.data);
+        return { sessions: { ...state.sessions, [path]: {
+          ...latest, data: current, expected, saved: serializeTree(data), historyGroup: undefined,
+          undoStack: meaningful(latest.undoStack.map(adjust), current),
+          redoStack: meaningful(latest.redoStack.map(adjust), current),
+        } } };
+      });
+    })();
+    const pending = task.then(() => true, () => false);
+    saves.set(path, pending);
+    try { await task; }
+    finally { if (saves.get(path) === pending) saves.delete(path); }
+  },
   save: async path => {
     clearTimeout(timers.get(path));
     timers.delete(path);

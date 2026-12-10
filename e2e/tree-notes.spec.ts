@@ -107,13 +107,12 @@ test("mostra le note per esteso e conserva testo, categorie e puntine nel Vault"
   await expect(card).toContainText("Controllare anche la quota finale.");
   await actions.click();
   await expect(menu.getByRole("menuitemradio", { name: "Installazione", checked: true })).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Elimina nota" }).click();
-  const deletion = page.getByRole("dialog", { name: "Elimina nota" });
-  await deletion.getByRole("button", { name: "Elimina nota" }).click();
+  await menu.getByRole("menuitem", { name: "Sposta nel Cestino" }).click();
+  const deletion = page.getByRole("dialog", { name: "Sposta nel Cestino" });
+  await deletion.getByRole("button", { name: "Sposta nel Cestino" }).click();
   await expect(card).toHaveCount(0);
-  await notes.getByRole("button", { name: "Chiudi note dell’albero" }).click();
-  await toolbar.getByRole("button", { name: "Annulla ultima modifica" }).click();
-  await toolbar.getByRole("button", { name: "Note", exact: true }).click();
+  await page.getByRole("button", { name: "Cestino", exact: true }).click();
+  await page.getByRole("dialog", { name: "Cestino", exact: true }).getByRole("button", { name: "Ripristina" }).click();
   await expect(card).toContainText("Controllare anche la quota finale.");
   expect(consoleErrors).toEqual([]);
 });
@@ -139,4 +138,217 @@ test("puoi selezionare il testo trascinando oltre il dialogo senza chiuderlo", a
   await expect.poll(() => body.evaluate((input: HTMLTextAreaElement) => input.value.slice(input.selectionStart, input.selectionEnd))).toContain("Controllare la misura");
   await page.mouse.click(outside, y);
   await expect(dialog).toBeHidden();
+});
+
+async function moveNoteToTrash(page: Page, title: string) {
+  await page.getByRole("button", { name: `Azioni per ${title}` }).click();
+  await page.getByRole("menuitem", { name: "Sposta nel Cestino" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sposta nel Cestino" });
+  await dialog.getByRole("button", { name: "Sposta nel Cestino" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function markdownFiles(page: Page) {
+  return page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    const files: Record<string, string> = {};
+    async function read(directory: FileSystemDirectoryHandle, prefix = "") {
+      for await (const [name, entry] of directory.entries()) {
+        const path = prefix + name;
+        if (entry.kind === "directory") await read(entry as FileSystemDirectoryHandle, path + "/");
+        else if (name.endsWith(".md")) files[path] = await (await (entry as FileSystemFileHandle).getFile()).text();
+      }
+    }
+    await read(root);
+    return files;
+  });
+}
+
+test("Cestino delle Strutture: badge, reload, ripristino, conferma inline e particelle", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openTree(page);
+  const markdown = await markdownFiles(page);
+  expect(Object.keys(markdown).length).toBeGreaterThan(0);
+  const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
+  const badge = page.locator(".rail-trash-icon .rail-trash-badge");
+  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  await expect(trash).toHaveCount(0);
+  await addNote(page, "Misura Alfa", "Testo sintetico Alfa", "Dimensioni");
+  await page.getByRole("button", { name: "Azioni per Misura Alfa" }).click();
+  await page.getByRole("menuitem", { name: "Fissa in alto" }).click();
+  await addNote(page, "Misura Beta", "Testo sintetico Beta");
+  await moveNoteToTrash(page, "Misura Alfa");
+  await moveNoteToTrash(page, "Misura Beta");
+  await expect(trash).toHaveAccessibleDescription("2 note");
+  await expect(page.locator(".rail-footer button").last()).toHaveAccessibleName("Impostazioni");
+  await expect(page.locator(".rail-footer button").nth(1)).toHaveAccessibleName("Cestino");
+
+  await page.reload();
+  await openNotes(page);
+  await expect(badge).toHaveText("2");
+  await trash.click();
+  const alfa = dialog.getByRole("listitem").filter({ hasText: "Misura Alfa" });
+  const beta = dialog.getByRole("listitem").filter({ hasText: "Misura Beta" });
+  const erase = beta.getByRole("button", { name: "Elimina definitivamente" });
+  await erase.click();
+  await expect(dialog.getByRole("button", { name: "Annulla" })).toBeFocused();
+  await expect(beta).toContainText("non potrà più essere ripristinata");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(dialog).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("cestino-conferma-1280.png") });
+
+  const warning = beta.getByText(/non potrà più essere ripristinata/);
+  const textBounds = await warning.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = range.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width };
+  });
+  const modalBounds = (await dialog.boundingBox())!;
+  await page.mouse.move(textBounds.x + textBounds.width + 1, textBounds.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(textBounds.x + 1, textBounds.y + 8, { steps: 12 });
+  await page.mouse.move(modalBounds.x - 8, textBounds.y + 8, { steps: 12 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain("ripristinata");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("ripristinata");
+  await dialog.getByRole("button", { name: "Annulla" }).click();
+  await expect(erase).toBeFocused();
+  await expect(badge).toHaveText("2");
+  await erase.click();
+  await page.keyboard.press("Escape");
+  await expect(erase).toBeFocused();
+  await page.mouse.click(modalBounds.x - 8, modalBounds.y + 12);
+  await expect(dialog).toBeHidden();
+  await expect(trash).toBeFocused();
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.getByRole("button", { name: /^Tema:/ }).click();
+  await trash.click();
+  await alfa.getByRole("button", { name: "Ripristina" }).click();
+  await expect(badge).toHaveText("1");
+  await erase.click();
+  await expect(dialog).toBeInViewport();
+  await expect(erase).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.screenshot({ path: testInfo.outputPath("cestino-conferma-1920.png") });
+  await erase.click();
+  await expect(dialog.locator(".tree-trash-particle").first()).toBeAttached();
+  await expect(dialog).toBeHidden();
+  await expect(trash).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Impostazioni" })).toBeFocused();
+  const restored = page.getByRole("article", { name: "Misura Alfa" });
+  await expect(restored).toContainText("Testo sintetico Alfa");
+  await expect(restored.getByRole("img", { name: "Fissata in alto" })).toBeVisible();
+  await restored.getByRole("button", { name: "Azioni per Misura Alfa" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Dimensioni", checked: true })).toBeVisible();
+  await page.reload();
+  await openNotes(page);
+  await expect(restored).toBeVisible();
+  await expect(page.getByRole("article", { name: "Misura Beta" })).toHaveCount(0);
+  await expect(trash).toHaveCount(0);
+  expect(await markdownFiles(page)).toEqual(markdown);
+  expect(errors).toEqual([]);
+});
+
+test("mantiene la nota quando la cancellazione fallisce e salta le particelle con movimento ridotto", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTree(page);
+  await addNote(page, "Nota sintetica", "Testo di prova");
+  await moveNoteToTrash(page, "Nota sintetica");
+  const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
+  await trash.click();
+  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  const erase = dialog.getByRole("button", { name: "Elimina definitivamente" });
+  await erase.click();
+  await page.evaluate(() => {
+    const prototype = FileSystemFileHandle.prototype;
+    const original = prototype.createWritable;
+    prototype.createWritable = function (options) {
+      if (this.name === "tree-note-trash.json") {
+        prototype.createWritable = original;
+        return Promise.reject(new DOMException("Salvataggio simulato non riuscito", "NotAllowedError"));
+      }
+      return original.call(this, options);
+    };
+  });
+  await erase.click();
+  await expect(dialog.getByRole("alert")).toContainText("Salvataggio simulato non riuscito");
+  await expect(dialog.getByText("Eliminare «Nota sintetica»?")).toBeVisible();
+  await expect(page.locator(".rail-trash-icon .rail-trash-badge")).toHaveText("1");
+  await expect(dialog.locator(".tree-trash-particle")).toHaveCount(0);
+  await page.evaluate(() => {
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && (node.matches(".tree-trash-particle") || node.querySelector(".tree-trash-particle"))) {
+            document.body.dataset.sawTrashParticles = "true";
+          }
+        }
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+  });
+  await erase.click();
+  await expect(dialog).toBeHidden();
+  await expect(trash).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-saw-trash-particles", "true");
+});
+
+test("conserva una nota con origine mancante e la fa scadere dopo sette giorni", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  await openTree(page);
+  await addNote(page, "Nota orfana", "Testo sintetico da conservare", "Dimensioni");
+  await addNote(page, "Nota in scadenza", "Secondo testo sintetico");
+  await moveNoteToTrash(page, "Nota orfana");
+  await moveNoteToTrash(page, "Nota in scadenza");
+  await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    const meta = await root.getDirectoryHandle(".nebula");
+    const file = await meta.getFileHandle("tree-note-trash.json");
+    const archive = JSON.parse(await (await file.getFile()).text());
+    const segments: string[] = archive.entries[0].path.split("/");
+    const name = segments.pop()!;
+    let directory = root;
+    for (const segment of segments) directory = await directory.getDirectoryHandle(segment);
+    await directory.removeEntry(name);
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const trash = page.getByRole("button", { name: "Cestino", exact: true, includeHidden: true });
+  await trash.click();
+  const dialog = page.getByRole("dialog", { name: "Cestino", exact: true });
+  const orphan = dialog.getByRole("listitem").filter({ hasText: "Nota orfana" });
+  await expect(orphan.getByText(/Struttura di origine non disponibile/)).toBeVisible();
+  await orphan.getByRole("button", { name: "Ripristina in una nuova struttura" }).click();
+  await expect(orphan).toHaveCount(0);
+  await expect(page.locator(".rail-trash-icon .rail-trash-badge")).toHaveText("1");
+  const recovered = await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    const structures = await root.getDirectoryHandle("Strutture");
+    for await (const [name, entry] of structures.entries()) {
+      if (name.startsWith("Note recuperate ") && entry.kind === "file") {
+        return JSON.parse(await (await (entry as FileSystemFileHandle).getFile()).text());
+      }
+    }
+  });
+  expect(recovered.notes).toEqual([expect.objectContaining({
+    title: "Nota orfana", body: "Testo sintetico da conservare", categoryId: recovered.categories[0].id,
+  })]);
+  expect(recovered.categories[0].name).toBe("Dimensioni");
+  await expect(dialog.getByText("Nota in scadenza", { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(Date.now() + 7 * 24 * 60 * 60 * 1000 + 1000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(dialog).toBeHidden();
+  await expect(trash).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-Vault-Test");
+    const file = await (await root.getDirectoryHandle(".nebula")).getFileHandle("tree-note-trash.json");
+    return JSON.parse(await (await file.getFile()).text()).entries;
+  })).toEqual([]);
 });

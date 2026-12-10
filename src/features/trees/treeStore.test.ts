@@ -3,7 +3,7 @@ import { ExternalFileConflictError } from "../../infrastructure/filesystem/vault
 import { vaultService } from "../vault/vaultService";
 import { treeSaveStatus } from "../workspace/saveStatus";
 import { demoTree } from "./demoTree";
-import { addSibling, deleteNode, newTree, planMove, upsertObject } from "./model";
+import { addSibling, addTreeNote, deleteNode, newTree, planMove, removeTreeNote, upsertObject } from "./model";
 import { serializeTree, serializeTreeFile } from "./serializeTree";
 import { useTreeStore } from "./treeStore";
 import { useTreeUiStore } from "./treeUiStore";
@@ -178,5 +178,28 @@ describe("sessioni delle strutture", () => {
     expect(serializeTree(demoTree())).not.toContain("selectedId");
     const stored = JSON.parse(localStorage.getItem("nebula.tree-ui.v1")!);
     expect(stored.state.trees["vault:Strutture/Tenda.tree.json"].expanded).toEqual(["n-root"]);
+  });
+
+  it("pubblica il passaggio al Cestino solo dopo la scrittura e non resuscita la nota con Annulla", async () => {
+    const tree = newTree("Tenda", "FL", "Tenda");
+    const added = addTreeNote(tree, { title: "Appunto sintetico", body: "Testo", categoryId: null });
+    if (!added.ok) throw new Error(added.error);
+    vi.spyOn(vaultService, "readText").mockResolvedValue({
+      path, content: serializeTreeFile(added.tree), size: 20, lastModified: 1,
+    });
+    const write = vi.spyOn(vaultService, "writeText").mockResolvedValue({ size: 21, lastModified: 2 });
+    const store = useTreeStore.getState();
+    await store.load(path);
+    store.edit(path, { ...added.tree, title: "Tenda aggiornata" });
+    await store.save(path);
+    const remove = (data: typeof tree) => removeTreeNote(data, added.note.id);
+    write.mockRejectedValueOnce(new Error("Scrittura non riuscita"));
+    await expect(store.persistNoteChange(path, remove)).rejects.toThrow("Scrittura non riuscita");
+    expect(useTreeStore.getState().sessions[path]?.data.notes).toEqual([added.note]);
+    await store.persistNoteChange(path, remove);
+    expect(store.undo(path)).toBe(true);
+    const undone = useTreeStore.getState().sessions[path]?.data;
+    expect(undone?.title).toBe("Tenda");
+    expect(undone?.notes).toEqual([]);
   });
 });

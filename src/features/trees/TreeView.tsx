@@ -9,11 +9,12 @@ import type { ObjectListKind } from "./InlineObjects";
 import { TreeOutline, type InlineField, type NodeDraft, type RenameDraft } from "./TreeOutline";
 import { buildOutline } from "./outline";
 import { TreeFilterMenu } from "./TreeFilterMenu";
+import { trashTreeNote } from "./treeNoteTrash";
 import { TreeNotesPanel } from "./TreeNotesPanel";
 import { CategoryChangeDialog, type CategoryChange } from "./CategoryChangeDialog";
 import {
   addCategory, addChild, addSibling, addSiblingReason, addTreeNote, childrenOf, deleteCategory, deleteConfirmText, deleteNode, deleteNodeError, descendantCount, descendants, dropDestination,
-  inspectTree, moveCategory, moveCommandReason, nodeById, planMove, proposeChildCode, removeObject, removeTreeNote,
+  inspectTree, moveCategory, moveCommandReason, nodeById, planMove, proposeChildCode, removeObject,
   reorderSibling, setNodesCategory, updateCategory, updateNode, updateTreeNote, upsertObject, type DropZone, type MovePlan, type Tree, type TreeNoteFields, type TreeObject,
 } from "./model";
 import { serializeTreeFile } from "./serializeTree";
@@ -442,12 +443,7 @@ export default function TreeView({ path }: { path: string }) {
             return { id: result.note.id };
           }}
           onChange={(id, patch) => changeNote(id, patch, patch.pinned === undefined ? "Categoria nota dell’albero" : "Puntina nota dell’albero")}
-          onDelete={id => {
-            const current = liveTree();
-            if (!current) return;
-            const next = removeTreeNote(current, id);
-            if (next !== current) commit(next, "Elimina nota dell’albero");
-          }}
+          onDelete={id => trashTreeNote(path, id)}
         />
       </div> : <div className={`tree-sheet ${sheet ? "is-open" : ""}`}>
         <button type="button" className="tree-sheet-close" aria-label="Chiudi scheda" onClick={() => setSheet(false)}><X size={16} /></button>
