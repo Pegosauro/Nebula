@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Le note generiche delle Strutture possono essere spostate nel Cestino e ripristinate entro sette giorni. Il Cestino appare sopra Impostazioni quando contiene note, con conferma nella riga per l’eliminazione definitiva.
+
 - Una nota può diventare la nota di apertura della cartella padre dalle sue Proprietà. Il nome della cartella espande o comprime l’elenco e apre la nota quando lo espandi. L’icona del collegamento compare al passaggio del mouse.
 - I pulsanti di testo possono usare 20 icone. Il selettore si apre con un clic sull’icona attuale e mostra la scelta in anteprima prima del salvataggio.
 - La stampa PDF omette l’indirizzo automatico in fondo alle pagine nei browser Chromium aggiornati.

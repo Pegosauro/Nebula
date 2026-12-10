@@ -235,3 +235,51 @@
   .tree-move-grid { grid-template-columns: 1fr; }
   .tree-dest-list, .tree-move-preview { max-height: 28vh; }
 }
+
+.rail-trash-icon { position: relative; display: inline-flex; }
+.rail-trash-badge {
+  position: absolute; inset: -7px auto auto 12px; min-width: 16px; padding: 0 4px;
+  border-radius: 12px; background: var(--accent-fill, var(--accent)); color: var(--accent-button-text, white);
+  font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+}
+.rail-trash-expanded-badge { display: none; }
+.has-expanded-navigation .rail-trash-icon .rail-trash-badge { display: none; }
+.has-expanded-navigation .rail-trash-expanded-badge { display: block; position: static; min-width: 20px; margin-left: auto; }
+.rail-trash-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tree-trash-dialog.editor-dialog { width: min(760px, calc(100vw - 48px)); }
+.tree-trash-title-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
+.tree-trash-body { overflow: auto; padding: 16px 20px 20px; }
+.tree-trash-body > p { margin: 0 0 14px; color: var(--text-secondary); }
+.tree-trash-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tree-trash-row {
+  position: relative; min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel);
+}
+.tree-trash-row.is-confirming { min-height: 113px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; border-color: var(--danger); background: var(--danger-soft); }
+.tree-trash-row.is-confirming strong { display: flex; align-items: center; gap: 8px; }
+.tree-trash-row.is-confirming strong svg { color: var(--danger); flex: none; }
+.tree-trash-row.is-confirming .tree-trash-actions { justify-self: end; }
+.tree-trash-dialog .tree-trash-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 0; border: 0; }
+.tree-trash-footer p { margin: 0; color: var(--text-secondary); font-size: .85rem; }
+.tree-trash-description { min-width: 0; overflow-wrap: anywhere; }
+.tree-trash-description p { margin: 4px 0 0; color: var(--text-secondary); font-size: .85rem; }
+.tree-trash-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.tree-trash-delete { color: var(--danger); }
+.tree-trash-dialog .tree-danger {
+  background: color-mix(in srgb, var(--danger) 64%, #59132d);
+  border-color: var(--danger); color: #fff;
+}
+.tree-trash-dialog .tree-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 72%, #59132d); }
+.tree-trash-row.is-disintegrating {
+  min-height: 113px; background: var(--danger-soft); border-color: transparent;
+  pointer-events: none; animation: tree-trash-row-fade 260ms ease-out forwards;
+}
+.tree-trash-particle {
+  position: absolute; width: var(--size); height: var(--size); border-radius: 1px;
+  background: var(--ink); animation: tree-trash-disperse 420ms var(--delay) ease-out both;
+}
+@keyframes tree-trash-row-fade { to { background: transparent; } }
+@keyframes tree-trash-disperse { to { transform: translate(var(--dx), var(--dy)) rotate(120deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tree-trash-row.is-disintegrating, .tree-trash-particle { animation: none; }
+}
