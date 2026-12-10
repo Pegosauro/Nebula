@@ -1,3 +1,4 @@
+import { isVaultTrashPath } from "../../domain/vaultTrash";
 import {
   basename,
   dirname,
@@ -341,14 +342,65 @@ export class VaultFileOperations {
     return targetPath;
   }
 
-  async delete(root: FileSystemDirectoryHandle, entry: VaultEntry): Promise<void> {
+  async readTrashSource(root: FileSystemDirectoryHandle, path: string) {
+    if (!isVaultTrashPath(path)) throw new Error("File protetto dal Cestino.");
+    const parent = await resolveDirectory(root, dirname(path));
+    const handle = await findChild(parent, basename(path));
+    if (!handle || handle.kind !== "file") throw new VaultEntryNotFoundError(path);
+    const file = await handle.getFile();
+    const marker = await findOpeningNoteFile(parent);
+    return { file, openingNote: Boolean(marker && await readOpeningNoteName(marker) === file.name) };
+  }
+
+  async removeTrashSource(root: FileSystemDirectoryHandle, entry: VaultEntry, expected: File, assertUnchanged: () => void) {
+    const { file } = await this.readTrashSource(root, entry.path);
+    if (file.lastModified !== expected.lastModified || file.size !== expected.size ||
+      !await buffersEqual(await file.arrayBuffer(), await expected.arrayBuffer())) throw new ExternalFileConflictError(file);
+    await this.delete(root, entry, assertUnchanged);
+  }
+
+  async restoreTrashFile(root: FileSystemDirectoryHandle, path: string, content: Uint8Array<ArrayBuffer>, openingNote: boolean) {
+    if (!isVaultTrashPath(path)) throw new Error("File protetto dal Cestino.");
+    const parent = await resolveDirectory(root, dirname(path));
+    const name = basename(path);
+    if (await findNameCollision(parent, name)) throw new VaultCollisionError(path);
+    const handle = await parent.getFileHandle(name, { create: true });
+    try {
+      const options: FileSystemCreateWritableOptions & { mode: "exclusive" } = { mode: "exclusive" };
+      const stream = await handle.createWritable(options);
+      try {
+        if ((await handle.getFile()).size) throw new VaultCollisionError(path);
+        await stream.write(content);
+        await stream.close();
+      } catch (error) {
+        await stream.abort(error).catch(() => undefined);
+        throw error;
+      }
+    } catch (error) {
+      if (!(error instanceof VaultCollisionError) && !(await handle.getFile()).size) {
+        await parent.removeEntry(name).catch(() => undefined);
+      }
+      throw error;
+    }
+    if (openingNote) {
+      // A valid newer folder preference always wins.
+      await (async () => {
+        if (!await findOpeningNoteFile(parent)) await writeOpeningNoteName(parent, name);
+      })().catch(() => undefined);
+    }
+  }
+
+  async delete(root: FileSystemDirectoryHandle, entry: VaultEntry, assertUnchanged?: () => void): Promise<void> {
     const parentPath = dirname(entry.path);
     const parent = await resolveDirectory(root, parentPath);
     const name = basename(entry.path);
     const existing = await findChild(parent, name);
     if (!existing || existing.kind !== entry.type) throw new VaultEntryNotFoundError(entry.path);
     const restoreOpeningNote = existing.kind === "file" ? await updateOpeningNoteAfterMutation(parent, name) : undefined;
-    try { await parent.removeEntry(name, { recursive: existing.kind === "directory" }); }
+    try {
+      assertUnchanged?.();
+      await parent.removeEntry(name, { recursive: existing.kind === "directory" });
+    }
     catch (error) {
       await restoreOpeningNote?.().catch(() => undefined);
       throw error;

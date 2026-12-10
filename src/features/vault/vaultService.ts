@@ -279,6 +279,22 @@ export class VaultService {
     return this.write(handle, () => saveVaultImage(handle, sourcePath, file));
   }
 
+  readTrashSource(path: string) {
+    return this.adapter.readTrashSource(this.requireHandle(), path);
+  }
+
+  async removeTrashSource(entry: VaultEntry, expected: File, assertUnchanged: () => void) {
+    const handle = this.requireHandle();
+    await this.write(handle, () => this.adapter.removeTrashSource(handle, entry, expected, assertUnchanged));
+    return this.adapter.scan(handle);
+  }
+
+  async restoreTrashFile(path: string, bytes: Uint8Array<ArrayBuffer>, openingNote: boolean) {
+    const handle = this.requireHandle();
+    await this.write(handle, () => this.adapter.restoreTrashFile(handle, path, bytes, openingNote));
+    return this.adapter.scan(handle);
+  }
+
   treeNoteTrashFile(vaultId: string) {
     const handle = this.requireHandle();
     if (vaultId !== this.currentVaultId()) throw new Error("Il Vault è cambiato.");

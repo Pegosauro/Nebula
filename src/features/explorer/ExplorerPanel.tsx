@@ -1,3 +1,4 @@
+import { isVaultTrashFile } from "../../domain/vaultTrash";
 import { GitBranch, FilePlus2, FolderOpen, FolderPlus, LoaderCircle, LogOut, RefreshCw, Replace, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { VaultEntry } from "../../domain/vault";
@@ -30,6 +31,16 @@ export function ExplorerPanel() {
   const action = async (next: FileTreeAction) => {
     if (operationPending.current) return;
     setNotice(undefined); clearError();
+    if (next.type === "delete" && isVaultTrashFile(next.entry)) {
+      if (operationPending.current) return;
+      operationPending.current = true;
+      clearError();
+      setNotice(undefined);
+      try { await useVaultStore.getState().deleteEntry(next.entry); }
+      catch { /* The store reports the error above the file tree. */ }
+      finally { operationPending.current = false; }
+      return;
+    }
     if (next.type !== "duplicate") { setRequest(next); return; }
     operationPending.current = true; setDuplicating(true); setNotice("Duplicazione della nota…");
     try {

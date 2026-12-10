@@ -18,12 +18,15 @@ export function createTaskSession(file: TaskFile, collapsed: string[] = []) {
   let saved: string | null = null;
   let reading: Promise<void> | undefined;
   let writing: Promise<void> | undefined;
+  let transaction = false;
+  const deferredChanges: Array<(board: TaskBoard) => TaskBoard> = [];
 
   function report(error: unknown) {
     store.setState({ status: error instanceof TaskFileConflict ? "conflict" : "error", error: error instanceof Error ? error.message : "Impossibile accedere alle task." });
   }
 
-  function load() {
+  function load(): Promise<void> {
+    if (transaction && writing) return writing.then(load);
     if (!reading) {
       store.setState({ status: "loading", error: undefined });
       reading = file.read().then(content => {
@@ -54,6 +57,7 @@ export function createTaskSession(file: TaskFile, collapsed: string[] = []) {
   function change(update: (board: TaskBoard) => TaskBoard) {
     const previous = store.getState().board;
     if (!previous || store.getState().status === "loading") return;
+    if (transaction) { deferredChanges.push(update); return; }
     const board = update(previous);
     if (board === previous) return;
     store.setState({ board });
@@ -79,7 +83,37 @@ export function createTaskSession(file: TaskFile, collapsed: string[] = []) {
     return !board || (status !== "error" && status !== "conflict");
   }
 
-  return { store, layout, load, save, change, changeTask, flush };
+  async function persistChange(update: (board: TaskBoard) => TaskBoard) {
+    await reading;
+    if (!await flush()) throw new Error("Salva o risolvi il conflitto delle task prima di continuare.");
+    const board = store.getState().board;
+    if (!board || transaction) throw new Error("Le task non sono disponibili. Riprova.");
+    const next = update(board);
+    if (next === board) return;
+    const content = JSON.stringify(next, null, 2) + "\n";
+    transaction = true;
+    store.setState({ status: "saving", error: undefined });
+    const pending = (async () => {
+      try {
+        await file.write(content, saved);
+        saved = content;
+        store.setState({ board: next, status: "ready" });
+      } catch (error) {
+        report(error);
+        throw error;
+      } finally {
+        transaction = false;
+      }
+    })();
+    writing = pending.catch(() => undefined);
+    try { await pending; } finally {
+      writing = undefined;
+      const updates = deferredChanges.splice(0);
+      if (updates.length) change(current => updates.reduce((value, apply) => apply(value), current));
+    }
+  }
+
+  return { store, layout, load, save, change, changeTask, flush, persistChange };
 }
 
 const sessions = new Map<string, ReturnType<typeof createTaskSession>>();

@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronRight, Link2, ListChecks, MessageSquare, Pin, Plus, Trash2, X } from "lucide-react";
 import type { VaultEntry } from "../../domain/vault";
 import { withoutMarkdownExtension } from "../../domain/path";
-import { EditorDialog } from "../editor/EditorDialog";
 import { quadrantLabels } from "./TaskCard";
 import { taskQuadrant, type Task, type TaskComment, type TaskGroup, type Urgency } from "./taskModel";
 
@@ -10,7 +9,7 @@ const commentTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", time
 
 export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, onOpenNote, onDelete }: {
   task: Task; groups: TaskGroup[]; notes: Map<string, VaultEntry>; tomorrow: string; onClose: () => void;
-  onChange: (update: (current: Task) => Task) => void; onOpenNote: (entry: VaultEntry) => void; onDelete: () => void;
+  onChange: (update: (current: Task) => Task) => void; onOpenNote: (entry: VaultEntry) => void; onDelete: () => Promise<void>;
 }) {
   const savedTitle = useRef(task.title);
   const [title, setTitle] = useState(task.title);
@@ -20,6 +19,7 @@ export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, o
   const [noteQuery, setNoteQuery] = useState("");
   const [pickingNote, setPickingNote] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [trashError, setTrashError] = useState<string>();
   const completed = task.subtasks.filter(item => item.done).length;
   savedTitle.current = task.title;
 
@@ -130,11 +130,13 @@ export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, o
           <button type="submit" className="button button-secondary" disabled={!comment.trim()}>Invia</button>
         </form>
       </section>
-      <button type="button" className="task-text-button task-delete" onClick={() => setDeleting(true)}><Trash2 size={15} />Elimina task</button>
+      {trashError && <p role="alert">{trashError}</p>}
+      <button type="button" className="task-text-button task-delete" disabled={deleting} onClick={() => {
+        setDeleting(true);
+        setTrashError(undefined);
+        void onDelete().catch(error => setTrashError(error instanceof Error ? error.message : "Spostamento nel Cestino non riuscito."))
+          .finally(() => setDeleting(false));
+      }}><Trash2 size={15} />Sposta nel Cestino</button>
     </div>
-    {deleting && <EditorDialog title="Elimina task" onClose={() => setDeleting(false)}>
-      <p className="task-confirm-copy">Vuoi eliminare «{task.title}» con le sue sotto-task e i commenti?</p>
-      <footer><button type="button" className="button button-secondary" onClick={() => setDeleting(false)}>Annulla</button><button type="button" className="button button-primary" onClick={onDelete}>Elimina</button></footer>
-    </EditorDialog>}
   </aside>;
 }

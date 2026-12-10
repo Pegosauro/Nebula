@@ -232,8 +232,8 @@ Parametri, componenti e regole diventano righe compatte con riepilogo; i dettagl
 Gli appunti generici della sezione Strutture appartengono all’albero. Il campo facoltativo `notes` di `.tree.json` conserva titolo, testo, riferimento alla categoria e puntina. Il pannello mostra tutti gli appunti per esteso e ordina in alto quelli fissati. La rimozione di una categoria può riassegnare o togliere la categoria dagli appunti interessati.
 
 
-### Cestino delle note delle Strutture
+### Cestino del Vault
 
-«Sposta nel Cestino» conserva titolo, testo, categoria, puntina e struttura di origine per sette giorni nel file interno `.nebula/tree-note-trash.json` del Vault attivo. Il ripristino riporta la nota alla struttura di origine anche dopo la riapertura di Nebula. Se la struttura è assente, danneggiata o ambigua, «Ripristina in una nuova struttura» recupera la nota in un nuovo file lasciando intatti gli altri file. I file Markdown mantengono il loro flusso di eliminazione.
+«Sposta nel Cestino» conserva per sette giorni i file Markdown e JSON utente, le note delle Strutture e le singole task. L’archivio locale conserva le voci delle versioni precedenti. Cartelle e altri formati mantengono il flusso di eliminazione esistente. I file tecnici del Vault sono protetti, compreso il registro delle task.
 
-La barra laterale mostra «Cestino» sopra «Impostazioni» finché ci sono note nel Cestino. La conferma definitiva avviene nella riga. La disintegrazione segue la scrittura riuscita e viene omessa con movimento ridotto. Il ripristino dal Cestino gestisce la rimozione delle note delle Strutture. La cronologia di modifica della struttura continua a gestire le altre modifiche.
+Il ripristino conferma il percorso o il gruppo di destinazione. I file tornano nella cartella d’origine se disponibile e il nome è libero. Una nota priva della struttura d’origine può essere recuperata in una struttura dedicata. La conferma definitiva avviene nella riga. Dopo il salvataggio, frammenti della riga stessa si disperdono e sfumano. Con il movimento ridotto l’effetto viene omesso.

@@ -1,3 +1,4 @@
+import { useVaultTrash } from "../trash/vaultTrash";
 import { ContextPanelOpener } from "./ContextPanelOpener";
 import { useShellPanels } from "./useShellPanels";
 import { useSettingsStore } from "../settings/settingsStore";
@@ -17,6 +18,7 @@ export function AppShell() {
   const { showSidebar, showContext } = useShellPanels();
   const navigationExpanded = useSettingsStore(state => state.navigationExpanded);
   const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
+  const trashNotice = useVaultTrash(state => state.notice);
   const setContextPanelOpen = useWorkspaceStore((state) => state.setContextPanelOpen);
 
 
@@ -38,6 +40,7 @@ export function AppShell() {
           <button className="panel-scrim context-scrim" type="button" aria-label="Chiudi pannello destro" onClick={() => setContextPanelOpen(false)} />
         ) : null}
       </div>
+      {trashNotice && <div className="quick-note-toast" role="status">{trashNotice}</div>}
       <StatusBar />
       <UpdateBanner />
       <KnowledgeNavigationDialog />
