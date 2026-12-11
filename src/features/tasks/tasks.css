@@ -396,3 +396,12 @@
 }
 
 .task-groups-form { min-height: 0; overflow: auto; }
+
+.tasks-list-tools { margin-bottom:22px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; }
+.task-completed-switch { display:inline-flex; gap:9px; align-items:center; min-height:36px; border:0; border-radius:8px; padding:2px 6px; background:transparent; color:var(--text-primary); font-size:.84rem; font-weight:650; }
+.task-completed-track { width:36px; height:20px; padding:2px; display:inline-flex; border:1px solid var(--border); border-radius:12px; background:var(--bg-app); }
+.task-completed-track::after { content:""; width:14px; height:14px; border-radius:50%; background:var(--text-secondary); }
+.task-completed-switch[aria-checked="true"] .task-completed-track { justify-content:flex-end; background:var(--accent); border-color:var(--accent); }
+.task-completed-switch[aria-checked="true"] .task-completed-track::after { background:#fff; }
+.task-hidden-completed { margin:0; color:var(--text-secondary); font-size:.8rem; }
+.tasks-list-tools .tasks-filters { margin-bottom:0; }
