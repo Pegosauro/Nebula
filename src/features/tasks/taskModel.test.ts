@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyBoard, localDay, matchesFilter, moveTask, newTask, readTaskBoard, remapTaskNotes, taskQuadrant } from "./taskModel";
+import { completedTaskExpired, TASK_COMPLETED_RETENTION_MS, trackTaskCompletion, withoutTaskCompletionDate, emptyBoard, localDay, matchesFilter, moveTask, newTask, readTaskBoard, remapTaskNotes, taskQuadrant } from "./taskModel";
 
 const today = "2026-11-18";
 const tomorrow = "2026-11-19";
@@ -38,5 +38,28 @@ describe("task priorities", () => {
     expect(remapTaskNotes(board, "A", "B").tasks[0].notes).toEqual(["B/Note.md", "AB/Note.md"]);
     expect(readTaskBoard(JSON.stringify(board))).toEqual(board);
     expect(() => readTaskBoard('{"version":2,"groups":[],"tasks":[]}')).toThrow();
+  });
+});
+
+describe("task completion lifecycle", () => {
+  const now = 1780000000000;
+  const task = newTask("Voce di prova", null, today, false);
+  it("only starts the clock at completion and resets on reopen", () => {
+    const done = trackTaskCompletion(task, { ...task, done: true }, now);
+    expect(done.completedAt).toBe(now);
+    expect(trackTaskCompletion(done, { ...done, title: "Rinominata" }, now + 5).completedAt).toBe(now);
+    expect(trackTaskCompletion(done, { ...done, done: false }, now + 1).completedAt).toBeUndefined();
+    expect(completedTaskExpired(done, now + TASK_COMPLETED_RETENTION_MS - 1)).toBe(false);
+    expect(completedTaskExpired(done, now + TASK_COMPLETED_RETENTION_MS)).toBe(true);
+    expect(completedTaskExpired(withoutTaskCompletionDate(done), now + TASK_COMPLETED_RETENTION_MS)).toBe(false);
+  });
+  it("does not expire legacy, invalid, reopened or future entries", () => {
+    for (const entry of [
+      { ...task, done: true },
+      { ...task, done: true, completedAt: -1 },
+      { ...task, done: true, completedAt: now + 500 },
+      { ...task, done: true, completedAt: NaN },
+      { ...task, done: false, completedAt: 1 },
+    ]) expect(completedTaskExpired(entry, now)).toBe(false);
   });
 });
