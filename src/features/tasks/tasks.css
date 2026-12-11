@@ -405,3 +405,24 @@
 .task-completed-switch[aria-checked="true"] .task-completed-track::after { background:#fff; }
 .task-hidden-completed { margin:0; color:var(--text-secondary); font-size:.8rem; }
 .tasks-list-tools .tasks-filters { margin-bottom:0; }
+
+.task-motion-layer {
+  position: fixed;
+  z-index: 4;
+  overflow: clip;
+  pointer-events: none;
+}
+.task-card.task-motion-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 9px 15px;
+  background: var(--bg-selected);
+}
+.task-motion-ghost .task-check[aria-checked="true"]:empty::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}

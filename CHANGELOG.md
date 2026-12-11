@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- In Task → Lista, la riga scorre quando spunti o riapri una task, oppure sfuma se il filtro la nasconde. Rispettata la preferenza di movimento ridotto.
+
 - In Task → Lista, «Mostra completate» ricorda la scelta per il Vault. Le nuove task completate passano al Cestino dopo sette giorni dalla spunta e restano recuperabili per altri sette giorni.
 
 - Il Cestino del Vault raccoglie file Markdown, JSON utente, note delle Strutture e singole task per sette giorni. Il ripristino mostra la destinazione. L’eliminazione definitiva si conferma nella riga, che si disintegra dopo il salvataggio.
