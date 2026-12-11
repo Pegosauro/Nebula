@@ -30,6 +30,7 @@ export interface Task {
   id: string;
   title: string;
   done: boolean;
+  completedAt?: number;
   pinned: boolean;
   groupId: string | null;
   due: string | null;
@@ -63,6 +64,26 @@ export function moveTask(task: Task, target: Quadrant, tomorrow: string): Task {
   const isUrgent = (quadrant: Quadrant) => quadrant === "do" || quadrant === "quick";
   const urgency = isUrgent(current) === isUrgent(target) ? task.urgency : isUrgent(target) ? "urgent" : "not-urgent";
   return { ...task, pinned: target === "do" || target === "plan", urgency };
+}
+
+export const TASK_COMPLETED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function trackTaskCompletion(before: Task, edited: Task, now = Date.now()): Task {
+  if (before === edited || before.done === edited.done) return edited;
+  if (edited.done) return { ...edited, completedAt: now };
+  return withoutTaskCompletionDate(edited);
+}
+
+export function withoutTaskCompletionDate(task: Task): Task {
+  if (task.completedAt === undefined) return task;
+  const { completedAt: _, ...rest } = task;
+  return rest;
+}
+
+export function completedTaskExpired(task: Task, now = Date.now()): boolean {
+  return task.done && typeof task.completedAt === "number" &&
+    Number.isSafeInteger(task.completedAt) && task.completedAt > 0 &&
+    task.completedAt <= now - TASK_COMPLETED_RETENTION_MS;
 }
 
 export function matchesFilter(task: Task, filter: TaskFilter, today: string) {
