@@ -1,5 +1,5 @@
 import { trashTask } from "../trash/vaultTrash";
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CalendarDays, ChevronDown, Clock3, Folder, Grid2X2, GripVertical, Inbox, List, Plus, Zap } from "lucide-react";
 import type { VaultEntry } from "../../domain/vault";
 import { useVaultStore } from "../vault/vaultStore";
@@ -38,7 +38,8 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
   const root = useVaultStore(state => state.snapshot?.root);
   const notes = useMemo(() => collectNotes(root ?? []), [root]);
   const draft = useTaskNavigation(state => state.draft?.vaultId === vaultId ? state.draft : null);
-  const { view, group, filter, selectedId, collapsed } = useSyncExternalStore(session.layout.subscribe, session.layout.getState);
+  const { view, group, filter, selectedId, collapsed, showCompleted } = useSyncExternalStore(session.layout.subscribe, session.layout.getState);
+  const completedSwitch = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState<{ group: string; trigger: string }>();
   const compose = adding ?? (draft ? { group: ungrouped.id, trigger: "tasks-create" } : undefined);
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -64,8 +65,10 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
   const groupById = new Map(groups.map(item => [item.id, item]));
   const scoped = tasks.filter(task => !group || (group === "none" ? !task.groupId : task.groupId === group));
   const scopedActive = scoped.filter(task => !task.done);
+  const matchingTasks = tasks.filter(task => matchesFilter(task, filter, today));
+  const hiddenCompleted = showCompleted ? 0 : matchingTasks.filter(task => task.done).length;
   const tasksByGroup = new Map<string, Task[]>();
-  for (const task of tasks.filter(item => matchesFilter(item, filter, today)).sort(orderTasks)) {
+  for (const task of matchingTasks.filter(task => showCompleted || !task.done).sort(orderTasks)) {
     const id = task.groupId && groupById.has(task.groupId) ? task.groupId : ungrouped.id;
     const rows = tasksByGroup.get(id) ?? [];
     rows.push(task);
@@ -118,7 +121,10 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
     return <TaskCard key={task.id} task={task} group={taskGroup?.name} color={color} today={today} tomorrow={tomorrow}
       selected={task.id === selectedId} matrix={view === "matrix"} dragging={drag.feedback?.task.id === task.id} landed={drag.landed === task.id}
       onOpen={() => session.layout.setState({ selectedId: task.id === selectedId ? undefined : task.id })}
-      onToggle={() => changeTask(task.id, current => ({ ...current, done: !current.done }))}
+      onToggle={() => {
+        if (view === "list" && !task.done && (!showCompleted || filter !== "all")) completedSwitch.current?.focus();
+        changeTask(task.id, current => ({ ...current, done: !current.done }));
+      }}
       onMove={target => {
         shift(task.id, target);
         requestAnimationFrame(() => document.getElementById(`task-title-${task.id}`)?.focus());
@@ -160,9 +166,15 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
     {board && <div className={`tasks-body${selected ? " has-detail" : ""}`}>
       <div className="tasks-main" ref={drag.main}>
         {view === "list" ? <div className="tasks-list">
-          <div className="tasks-filters" role="group" aria-label="Filtri task">
+          <div className="tasks-list-tools"><div className="tasks-filters" role="group" aria-label="Filtri task">
             {filters.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => session.layout.setState({ filter: item.id })}>{item.label}<span>{tasks.filter(task => matchesFilter(task, item.id, today)).length}</span></button>)}
           </div>
+            <button type="button" className="task-completed-switch" aria-label="Mostra completate" role="switch" aria-checked={showCompleted}
+              ref={completedSwitch} onClick={() => session.layout.setState({ showCompleted: !showCompleted })}>
+              <span>Mostra completate</span><span className="task-completed-track" aria-hidden="true" />
+            </button>
+          </div>
+          {hiddenCompleted > 0 && <p className="task-hidden-completed" role="status">{hiddenCompleted} {hiddenCompleted === 1 ? "completata nascosta" : "completate nascoste"}</p>}
           {[...groups, ungrouped].map(item => {
             const rows = tasksByGroup.get(item.id) ?? [];
             const isComposing = compose?.group === item.id;
