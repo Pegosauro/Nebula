@@ -200,7 +200,7 @@ test("il ripristino mantiene la copia quando la cartella di origine è assente",
   expect(parse(await opfs(page, path))).toEqual({ daRecuperare: true });
 });
 
-test("Task: nasconde le completate, conserva le vecchie spunte e usa il Cestino standard a 30 giorni", async ({ page }, info) => {
+test("Task: nasconde le completate, conserva le vecchie spunte e usa il Cestino standard a 7 giorni", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-desktop");
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -212,8 +212,8 @@ test("Task: nasconde le completate, conserva le vecchie spunte e usa il Cestino 
     ...taskFixture,
     tasks: [
       { ...taskFixture.tasks[0], id: "qa-legacy", title: "Spunta storica", done: true },
-      { ...taskFixture.tasks[0], id: "qa-expiry", title: "Completata con data", done: true, completedAt: now - 30 * day + 5000 },
-      { ...taskFixture.tasks[0], id: "qa-purge", title: "Si elimina dopo sette giorni", done: true, completedAt: now - 30 * day + 5000 },
+      { ...taskFixture.tasks[0], id: "qa-expiry", title: "Completata con data", done: true, completedAt: now - 7 * day + 5000 },
+      { ...taskFixture.tasks[0], id: "qa-purge", title: "Si elimina dopo sette giorni", done: true, completedAt: now - 7 * day + 5000 },
       { ...taskFixture.tasks[0], id: "qa-open", title: "Da fare adesso", done: false },
     ],
   }));
