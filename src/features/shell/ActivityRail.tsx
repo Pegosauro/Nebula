@@ -16,7 +16,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { useWorkspaceStore, type ActivitySection } from "../workspace/workspaceStore";
 
 import { useVaultStore } from "../vault/vaultStore";
-import { NOTE_RETENTION_MS, VAULT_TRASH_CHANNEL, refreshVaultTrash, useVaultTrash } from "../trash/vaultTrash";
+import { NOTE_RETENTION_MS, VAULT_TRASH_CHANNEL, refreshVaultTrash, trashExpiredTasks, useVaultTrash } from "../trash/vaultTrash";
 import { VaultTrashDialog } from "../trash/VaultTrashDialog";
 
 const primaryItems: Array<{
@@ -67,6 +67,22 @@ export function ActivityRail() {
       channel?.close();
     };
   }, [vaultId, scannedAt]);
+
+  useEffect(() => {
+    if (!vaultId) return;
+    let running = false;
+    const cleanup = async () => {
+      if (running) return;
+      running = true;
+      try { await trashExpiredTasks(vaultId); }
+      catch { /* Leave unsaved or conflicting tasks untouched; retry on focus or next check. */ }
+      finally { running = false; }
+    };
+    void cleanup();
+    window.addEventListener("focus", cleanup);
+    const timer = window.setInterval(cleanup, 60_000);
+    return () => { window.removeEventListener("focus", cleanup); window.clearInterval(timer); };
+  }, [vaultId]);
 
   useEffect(() => {
     if (!vaultId || nextExpiry === Infinity) return;
