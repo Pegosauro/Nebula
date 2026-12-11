@@ -199,3 +199,62 @@ test("il ripristino mantiene la copia quando la cartella di origine è assente",
   await expect(dialog(page)).toBeHidden();
   expect(parse(await opfs(page, path))).toEqual({ daRecuperare: true });
 });
+
+test("Task: nasconde le completate, conserva le vecchie spunte e usa il Cestino standard a 7 giorni", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-desktop");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const day = 86_400_000;
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  await page.clock.install({ time: now });
+  await open(page);
+  await opfs(page, taskPath, JSON.stringify({
+    ...taskFixture,
+    tasks: [
+      { ...taskFixture.tasks[0], id: "qa-legacy", title: "Spunta storica", done: true },
+      { ...taskFixture.tasks[0], id: "qa-expiry", title: "Completata con data", done: true, completedAt: now - 7 * day + 5000 },
+      { ...taskFixture.tasks[0], id: "qa-purge", title: "Si elimina dopo sette giorni", done: true, completedAt: now - 7 * day + 5000 },
+      { ...taskFixture.tasks[0], id: "qa-open", title: "Da fare adesso", done: false },
+    ],
+  }));
+  await page.reload();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
+  const taskArea = page.getByRole("region", { name: "Task" });
+  const visibility = taskArea.getByRole("switch", { name: "Mostra completate" });
+  const title = (name: string) => taskArea.getByRole("button", { name, exact: true });
+  await expect(title("Completata con data")).toBeVisible();
+  await visibility.click();
+  await expect(title("Completata con data")).toHaveCount(0);
+  await expect(taskArea.getByText("3 completate nascoste")).toBeVisible();
+  await expect(trash(page)).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
+  await expect(visibility).toHaveAttribute("aria-checked", "false");
+  await visibility.click();
+  await expect(title("Spunta storica")).toBeVisible();
+  await page.clock.setSystemTime(now + 6000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(trash(page)).toHaveAccessibleDescription("2 elementi");
+  await expect(title("Completata con data")).toHaveCount(0);
+  await expect(title("Spunta storica")).toBeVisible();
+  await trash(page).click();
+  await expect(dialog(page).getByText("Completata con data", { exact: true })).toBeVisible();
+  await dialog(page).getByRole("listitem").filter({ hasText: "Completata con data" }).getByRole("button", { name: "Ripristina", exact: true }).click();
+  await expect(dialog(page).getByText("Completata con data", { exact: true })).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Chiudi", exact: true }).first().click();
+  await expect(title("Completata con data")).toBeVisible();
+  await expect(trash(page)).toHaveAccessibleDescription("1 elemento");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(title("Completata con data")).toBeVisible();
+  const task = parse(await opfs(page, taskPath)).tasks.find((item: { id: string }) => item.id === "qa-expiry");
+  expect(task.done).toBe(true);
+  expect(task.completedAt).toBeUndefined();
+  await page.clock.setSystemTime(now + 7 * day + 20_000);
+  await page.reload();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
+  await expect(title("Spunta storica")).toBeVisible();
+  await expect(title("Si elimina dopo sette giorni")).toHaveCount(0);
+  await expect(trash(page)).toHaveCount(0);
+  await expect.poll(async () => parse(await opfs(page, ".nebula/tree-note-trash.json")).entries.length).toBe(0);
+  expect(errors).toEqual([]);
+});

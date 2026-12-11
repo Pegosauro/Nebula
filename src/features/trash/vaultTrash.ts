@@ -1,6 +1,6 @@
 import { isVaultTrashFile, isVaultTrashPath } from "../../domain/vaultTrash";
 import type { VaultEntry } from "../../domain/vault";
-import { readTaskBoard, type Task, type TaskGroup } from "../tasks/taskModel";
+import { completedTaskExpired, readTaskBoard, withoutTaskCompletionDate, type Task, type TaskGroup } from "../tasks/taskModel";
 import { taskSession } from "../tasks/taskSession";
 import { create } from "zustand";
 import { basename, normalizeRelativePath } from "../../domain/path";
@@ -320,6 +320,43 @@ export function trashTask(vaultId: string, id: string) {
   });
 }
 
+export function trashExpiredTasks(vaultId: string, now = Date.now()) {
+  return withTrash(vaultId, async ({ entries, write }) => {
+    const session = taskSession(vaultId);
+    if (session.store.getState().status === "loading") await session.load();
+    if (!await session.flush()) return 0;
+    active(vaultId);
+    const board = session.store.getState().board;
+    if (!board) return 0;
+    const eligible = board.tasks.flatMap((task, index) => completedTaskExpired(task, now) ? [{ task, index }] : []);
+    if (!eligible.length) return 0;
+    const archived: TaskEntry[] = eligible.map(({ task, index }) => ({
+      kind: "task", id: crypto.randomUUID(), task,
+      group: board.groups.find(group => group.id === task.groupId),
+      index, trashedAt: now, pending: true,
+    }));
+    const ids = new Set(eligible.map(({ task }) => task.id));
+    const previous = entries.filter(entry => entry.kind !== "task" || !entry.pending || !ids.has(entry.task.id));
+    await write([...previous, ...archived]);
+    active(vaultId);
+    await session.persistChange(current => {
+      active(vaultId);
+      const currentById = new Map(current.tasks.map(task => [task.id, task]));
+      if (eligible.some(({ task }) => currentById.get(task.id) !== task)) throw new Error("Le task sono cambiate. Pulizia rinviata.");
+      return { ...current, tasks: current.tasks.filter(task => !ids.has(task.id)) };
+    });
+    const ready = archived.map(entry => ({ ...entry, pending: undefined }));
+    await write([...previous, ...ready]).catch(() => undefined);
+    const current = useVaultTrash.getState();
+    const rows = current.vaultId === vaultId ? current.rows : [];
+    publish(vaultId, [...rows, ...ready.map(entry => ({ ...entry, sourceAvailable: true }))]);
+    notifyTrashChanged(vaultId);
+    announce(ready.length === 1 ? "Una task completata è stata spostata nel Cestino." :
+      `${ready.length} task completate sono state spostate nel Cestino.`);
+    return ready.length;
+  });
+}
+
 export function actOnVaultTrash(vaultId: string, id: string, action: "restore" | "recover" | "delete") {
   return withTrash(vaultId, async ({ entries, write }) => {
     const entry = entries.find(item => item.id === id);
@@ -336,7 +373,7 @@ export function actOnVaultTrash(vaultId: string, id: string, action: "restore" |
         const groups = entry.group && !board.groups.some(group => group.id === entry.group?.id)
           ? [...board.groups, entry.group] : board.groups;
         const tasks = [...board.tasks];
-        tasks.splice(entry.index, 0, entry.task);
+        tasks.splice(entry.index, 0, completedTaskExpired(entry.task) ? withoutTaskCompletionDate(entry.task) : entry.task);
         return { ...board, groups, tasks };
       });
     } else if (action !== "delete" && entry.kind === "note") {
