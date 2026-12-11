@@ -12,6 +12,8 @@ Il Vault diretto richiede un browser compatibile. La disposizione per schermi pi
 
 In **Strutture**, apri un albero e clicca **Note**, accanto a **Esporta**. Il pannello laterale mostra il testo completo delle note, con ricerca e filtro per categoria. Usa **Nuova nota** per aggiungerne una all’albero. Dal menu **⋯** puoi modificare la nota, cambiare categoria, fissarla in alto o eliminarla. Il colore di sfondo segue la categoria. Le note dell’albero si salvano insieme alla struttura nel Vault.
 
+In **Task → Lista**, **Mostra completate** nasconde o mostra le attività già concluse e ricorda la scelta per il Vault nel browser. La **Matrice** continua a mostrare le attività aperte. Le task completate con questa versione passano nel Cestino dopo 30 giorni (al prossimo controllo di Nebula con il Vault collegato) e sono recuperabili per 7 giorni. Le vecchie task senza data non scadono. Una task ripristinata dopo la scadenza conserva la spunta, senza un nuovo conto alla rovescia: il conteggio riparte solo se la riapri e la completi di nuovo.
+
 Nelle **Proprietà** di una nota dentro una cartella, **Apri questa nota dalla cartella padre** la imposta come nota di apertura. Un clic sul nome della cartella espande l’elenco e apre la nota collegata. Un secondo clic comprime l’elenco. La freccia agisce solo sull’elenco e l’icona del collegamento si vede al passaggio del mouse. Ogni cartella conserva una sola associazione nel file locale `.nebula-opening-note.json`.
 
 Per cambiare l’icona di un **Pulsante di testo**, apri la configurazione con il tasto destro e clicca sull’icona attuale. La scelta si vede subito in anteprima e viene salvata nella nota con **Salva**. **Originale** ripristina l’icona predefinita.
