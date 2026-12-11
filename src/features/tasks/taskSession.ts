@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { vaultService } from "../vault/vaultService";
-import { emptyBoard, readTaskBoard, remapTaskNotes, type Task, type TaskBoard, type TaskFilter } from "./taskModel";
+import { emptyBoard, readTaskBoard, remapTaskNotes, trackTaskCompletion, type Task, type TaskBoard, type TaskFilter } from "./taskModel";
 import { TaskFileConflict } from "./taskFile";
 
 type BoardState = {
@@ -10,10 +10,10 @@ type BoardState = {
 };
 type TaskFile = ReturnType<typeof vaultService.taskFile>;
 
-export function createTaskSession(file: TaskFile, collapsed: string[] = []) {
+export function createTaskSession(file: TaskFile, collapsed: string[] = [], showCompleted = true) {
   const store = createStore<BoardState>(() => ({ status: "loading" }));
-  const layout = createStore<{ view: "list" | "matrix"; group: string; filter: TaskFilter; selectedId?: string; collapsed: string[] }>(() => ({
-    view: "list", group: "", filter: "all", collapsed,
+  const layout = createStore<{ view: "list" | "matrix"; group: string; filter: TaskFilter; selectedId?: string; collapsed: string[]; showCompleted: boolean }>(() => ({
+    view: "list", group: "", filter: "all", collapsed, showCompleted,
   }));
   let saved: string | null = null;
   let reading: Promise<void> | undefined;
@@ -69,7 +69,7 @@ export function createTaskSession(file: TaskFile, collapsed: string[] = []) {
     change(board => {
       const task = board.tasks.find(item => item.id === id);
       if (!task) return board;
-      const edited = update(task);
+      const edited = trackTaskCompletion(task, update(task));
       if (edited === task) return board;
       changed = true;
       return { ...board, tasks: board.tasks.map(item => item.id === id ? edited : item) };
@@ -130,15 +130,20 @@ export function taskSession(vaultId: string) {
   let session = sessions.get(vaultId);
   if (!session) {
     const key = `nebula.tasks.collapsed.${vaultId}`;
+    const showCompletedKey = `nebula.tasks.showCompleted.${vaultId}`;
+    let showCompleted = true;
     let collapsed: string[] = [];
     try {
+      showCompleted = localStorage.getItem(showCompletedKey) !== "false";
       const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
       if (Array.isArray(value)) collapsed = value.filter((id): id is string => typeof id === "string");
     } catch { /* Preferences are optional. */ }
-    session = createTaskSession(vaultService.taskFile(vaultId), collapsed);
+    session = createTaskSession(vaultService.taskFile(vaultId), collapsed, showCompleted);
     session.layout.subscribe((state, previous) => {
-      if (state.collapsed === previous.collapsed) return;
-      try { localStorage.setItem(key, JSON.stringify(state.collapsed)); } catch { /* Keep the state for this session. */ }
+      try {
+        if (state.collapsed !== previous.collapsed) localStorage.setItem(key, JSON.stringify(state.collapsed));
+        if (state.showCompleted !== previous.showCompleted) localStorage.setItem(showCompletedKey, String(state.showCompleted));
+      } catch { /* Keep the state for this session. */ }
     });
     sessions.set(vaultId, session);
     void session.load();
