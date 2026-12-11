@@ -66,7 +66,7 @@ export function moveTask(task: Task, target: Quadrant, tomorrow: string): Task {
   return { ...task, pinned: target === "do" || target === "plan", urgency };
 }
 
-export const TASK_COMPLETED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const TASK_COMPLETED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function trackTaskCompletion(before: Task, edited: Task, now = Date.now()): Task {
   if (before === edited || before.done === edited.done) return edited;
