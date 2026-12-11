@@ -258,3 +258,63 @@ test("Task: nasconde le completate, conserva le vecchie spunte e usa il Cestino 
   await expect.poll(async () => parse(await opfs(page, ".nebula/tree-note-trash.json")).entries.length).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("Task: anima la spunta, la riapertura e l'uscita dalla lista filtrata", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-desktop");
+  await open(page);
+  await opfs(page, taskPath, JSON.stringify({
+    ...taskFixture,
+    tasks: [
+      taskFixture.tasks[0],
+      { ...taskFixture.tasks[0], id: "neighbor", title: "Da fare dopo", pinned: false },
+    ],
+  }));
+  await page.reload();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
+  const checkbox = page.getByRole("checkbox", { name: `Completata: ${taskTitle}`, exact: true });
+  const switcher = page.getByRole("switch", { name: "Mostra completate" });
+  const row = page.locator('[data-task-row="task-test"]');
+  const order = page.locator(".tasks-list [data-task-row] .task-card-title");
+  const ghost = page.locator(".task-motion-ghost");
+  await expect(order).toHaveText([taskTitle, "Da fare dopo"]);
+
+  async function toggleAndReadDirection() {
+    return checkbox.evaluate(button => {
+      button.click();
+      // React's discrete event update has committed by the next frame.
+      return new Promise(resolve => requestAnimationFrame(() => {
+        const card = button.closest("article")!;
+        const slide = card.getAnimations().map(anim => (anim.effect as KeyframeEffect).getKeyframes()[0].translate).find(Boolean);
+        resolve(parseFloat(String(slide).split(" ")[1]));
+      }));
+    });
+  }
+
+  expect(await toggleAndReadDirection()).toBeLessThan(0);
+  await expect(order).toHaveText(["Da fare dopo", taskTitle]);
+  await expect(checkbox).toBeChecked();
+  expect(await toggleAndReadDirection()).toBeGreaterThan(0);
+  await expect(order).toHaveText([taskTitle, "Da fare dopo"]);
+  await expect(checkbox).not.toBeChecked();
+
+  await switcher.click();
+  await checkbox.focus();
+  await checkbox.press("Space");
+  await expect(row).toHaveCount(0);
+  await expect(switcher).toBeFocused();
+  await expect(ghost).toHaveCount(1);
+  await expect(ghost.locator(".task-check")).toHaveAttribute("aria-checked", "true");
+  await expect(ghost).toHaveCount(0);
+
+  await switcher.click();
+  await row.getByRole("button", { name: taskTitle }).click();
+  await page.getByRole("checkbox", { name: "Completata", exact: true }).click();
+  await expect(order).toHaveText([taskTitle, "Da fare dopo"]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await switcher.click();
+  await checkbox.press("Space");
+  await expect(row).toHaveCount(0);
+  await expect(switcher).toBeFocused();
+  await expect(ghost).toHaveCount(0);
+});

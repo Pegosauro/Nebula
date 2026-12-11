@@ -7,9 +7,9 @@ import { taskQuadrant, type Task, type TaskComment, type TaskGroup, type Urgency
 
 const commentTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" });
 
-export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, onOpenNote, onDelete }: {
+export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, onToggleDone, onOpenNote, onDelete }: {
   task: Task; groups: TaskGroup[]; notes: Map<string, VaultEntry>; tomorrow: string; onClose: () => void;
-  onChange: (update: (current: Task) => Task) => void; onOpenNote: (entry: VaultEntry) => void; onDelete: () => Promise<void>;
+  onChange: (update: (current: Task) => Task) => void; onToggleDone: (done: boolean) => void; onOpenNote: (entry: VaultEntry) => void; onDelete: () => Promise<void>;
 }) {
   const savedTitle = useRef(task.title);
   const [title, setTitle] = useState(task.title);
@@ -59,7 +59,7 @@ export function TaskDetail({ task, groups, notes, tomorrow, onClose, onChange, o
       <input className="task-detail-title" aria-label="Titolo task" value={title} maxLength={180} onChange={event => setTitle(event.target.value)} onBlur={commitTitle} onKeyDown={event => {
         if (event.key === "Enter") event.currentTarget.blur();
       }} />
-      <label className="task-done-field"><input type="checkbox" checked={task.done} onChange={event => onChange(current => ({ ...current, done: event.target.checked }))} /> Completata</label>
+      <label className="task-done-field"><input type="checkbox" checked={task.done} onChange={event => onToggleDone(event.target.checked)} /> Completata</label>
       <div className="task-fields">
         <label><span><CalendarDays size={15} />Scadenza</span><input aria-label="Scadenza" type="date" value={task.due ?? ""} onChange={event => onChange(current => ({ ...current, due: event.target.value || null }))} /></label>
         <label><span>Gruppo</span><select aria-label="Gruppo task" value={task.groupId ?? ""} onChange={event => onChange(current => ({ ...current, groupId: event.target.value || null }))}>

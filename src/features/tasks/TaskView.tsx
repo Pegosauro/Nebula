@@ -9,6 +9,7 @@ import { TaskDetail } from "./TaskDetail";
 import { createPortal } from "react-dom";
 import { TaskComposer } from "./TaskComposer";
 import { useMatrixDrag } from "./useMatrixDrag";
+import { useTaskListMotion } from "./useTaskListMotion";
 import { TaskGroupsDialog } from "./TaskDialogs";
 import { localDay, matchesFilter, moveTask, newTask, orderTasks, taskGroupColor, taskQuadrant, type Quadrant, type Task, type TaskFilter, type TaskGroup } from "./taskModel";
 import { useTaskNavigation } from "./taskNavigation";
@@ -44,6 +45,7 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
   const compose = adding ?? (draft ? { group: ungrouped.id, trigger: "tasks-create" } : undefined);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const drag = useMatrixDrag();
+  const animateTaskCompletion = useTaskListMotion(drag.main, view === "list");
   const [announcement, setAnnouncement] = useState("");
   const [today, setToday] = useState(() => localDay());
   const [tomorrow, setTomorrow] = useState(() => localDay(new Date(), 1));
@@ -78,6 +80,15 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
   const differ = status === "error" || status === "conflict";
 
   const changeTask = session.changeTask;
+
+  function setTaskDone(task: Task, done: boolean, fromRow = false) {
+    if (task.done === done) return;
+    animateTaskCompletion(task.id, done);
+    if (fromRow && view === "list" && done && (!showCompleted || filter !== "all")) {
+      completedSwitch.current?.focus({ preventScroll: true });
+    }
+    changeTask(task.id, current => ({ ...current, done }));
+  }
 
   function shift(id: string, target: Quadrant) {
     changeTask(id, task => moveTask(task, target, tomorrow));
@@ -121,10 +132,7 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
     return <TaskCard key={task.id} task={task} group={taskGroup?.name} color={color} today={today} tomorrow={tomorrow}
       selected={task.id === selectedId} matrix={view === "matrix"} dragging={drag.feedback?.task.id === task.id} landed={drag.landed === task.id}
       onOpen={() => session.layout.setState({ selectedId: task.id === selectedId ? undefined : task.id })}
-      onToggle={() => {
-        if (view === "list" && !task.done && (!showCompleted || filter !== "all")) completedSwitch.current?.focus();
-        changeTask(task.id, current => ({ ...current, done: !current.done }));
-      }}
+      onToggle={() => setTaskDone(task, !task.done, true)}
       onMove={target => {
         shift(task.id, target);
         requestAnimationFrame(() => document.getElementById(`task-title-${task.id}`)?.focus());
@@ -213,6 +221,7 @@ export default function TaskView({ vaultId }: { vaultId: string }) {
       </div>
       {selected && <TaskDetail key={selected.id} task={selected} groups={groups} notes={notes} tomorrow={tomorrow}
         onClose={() => session.layout.setState({ selectedId: undefined })} onChange={update => changeTask(selected.id, update)}
+        onToggleDone={done => setTaskDone(selected, done)}
         onOpenNote={entry => useWorkspaceStore.getState().openEntry(entry)}
         onDelete={async () => {
           await trashTask(vaultId, selected.id);

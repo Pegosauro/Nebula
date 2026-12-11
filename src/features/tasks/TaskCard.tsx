@@ -30,7 +30,7 @@ export function TaskCard({ task, group, color, today, tomorrow, matrix, selected
 
   const completed = task.subtasks.filter(item => item.done).length;
   const dueLabel = task.due === today ? "Oggi" : task.due === tomorrow ? "Domani" : task.due && shortDay.format(new Date(`${task.due}T12:00`));
-  return <article ref={card} className={`task-card${selected ? " is-selected" : ""}${task.done ? " is-done" : ""}${dragging ? " is-dragging" : ""}${landed ? " is-landed" : ""}`} onAnimationEnd={event => {
+  return <article ref={card} data-task-row={matrix ? undefined : task.id} className={`task-card${selected ? " is-selected" : ""}${task.done ? " is-done" : ""}${dragging ? " is-dragging" : ""}${landed ? " is-landed" : ""}`} onAnimationEnd={event => {
     if (event.target === event.currentTarget && landed) onLanded();
   }} style={color ? { "--task-group-color": color } as CSSProperties : undefined}>
     {matrix && <span className="task-grip" aria-hidden="true" title="Trascina per spostare" onPointerDown={event => {
