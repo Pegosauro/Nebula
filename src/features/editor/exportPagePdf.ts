@@ -6,7 +6,7 @@ import highlightStyles from "../../styles/highlight-colors.css?inline";
 import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
-import { drawPencilTables } from "./pdfPencil";
+import { drawPencilFrames, drawPencilTables } from "./pdfPencil";
 import { addPaper, alignPaper, snapBlocks } from "./pdfPaper";
 import { pdfSizeChoice, pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
 import fontFaces from "../../fonts/pdfFonts.css?inline";
@@ -40,16 +40,30 @@ hr { display: none; }
 p,li { orphans: 3; widows: 3; } img { max-width: 100%; height: auto; max-height: 245mm; object-fit: contain; break-inside: avoid; }
 pre { margin: 5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 5mm; border: 1px solid #ddd; }
 code { font-family: ui-monospace, monospace; font-size: .9em; } blockquote { margin: 5mm 0; border-left: 3px solid #8b5cf6; padding: 5mm; background: #f6f4fb; }
-a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: .82em; margin: 5mm 0; }
-th,td { padding: 2.5mm; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
+a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-family: inherit; font-size: .82em; line-height: 5mm; margin: 5mm 0; }
+th,td { padding: calc(2.5mm - .5px) 2.5mm; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
 body:is([data-font="MP_Hand"],[data-font="Handy"]) table { border-collapse: separate; border-spacing: 0; }
-body:is([data-font="MP_Hand"],[data-font="Handy"]) :is(th,td) { position: relative; border: 0; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) :is(th,td) { position: relative; border: 0; padding-block: 2.5mm; }
 .pdf-pencil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; fill: none; stroke: #394150; stroke-opacity: .32; stroke-width: .13; stroke-linecap: round; stroke-linejoin: round; }
 input[type=checkbox] { accent-color: #5d478f; } .image-error { color: #a32e2e; } video,audio { display: none; }
 body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 ${highlightStyles}
 ${quoteBlockStyles}
 .pdf-content blockquote.nebula-quote-block:is(.quote-block-quote,.quote-block-tip,.quote-block-warning) { margin: 5mm 0; padding-block: 5mm; border-block-width: 0; --quote-top: 5mm; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) blockquote.nebula-quote-block:is(.quote-block-quote,.quote-block-tip,.quote-block-warning) {
+  margin: 10mm 0 0; padding: 5mm 6mm; border: 0; background: none;
+  break-inside: avoid;
+}
+body:is([data-font="MP_Hand"],[data-font="Handy"]) .nebula-quote-block > .quote-block-icon { display: none; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) .quote-block-warning > .quote-block-content > p:first-child::first-line {
+  color: #a25b18; font-weight: 700;
+}
+body:is([data-font="MP_Hand"],[data-font="Handy"]) .pdf-block:has(> .nebula-quote-block) + p { padding-top: 5mm; }
+.pdf-pencil.pdf-frame {
+  top: calc(0px - var(--shift-0, 0px)); bottom: auto; height: calc(100% - .6mm);
+  stroke: currentColor;
+}
+.pdf-frame .pdf-symbol { stroke-opacity: 1; }
 `;
 
 export function pagePdfContent(content: string): HTMLElement {
@@ -111,6 +125,7 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     alignPaper(doc, pdfSizeChoice(values.pdfSize));
     snapBlocks(doc);
     drawPencilTables(doc);
+    drawPencilFrames(doc);
     const finish=()=>cleanup();
     win.addEventListener("afterprint",finish,{once:true});
     // Retain image URLs while the system dialog is open, including Safari's asynchronous printer.

@@ -77,6 +77,14 @@ export function snapBlocks(doc: Document) {
   const root = doc.querySelector<HTMLElement>(".pdf-content");
   if (!root?.offsetWidth) return;
   const step = root.getBoundingClientRect().width / 42; // A4 width / 5 mm
+  // Printed fragments start a new grid and repeat the header. Each row must
+  // occupy whole steps even when a merged cell or an image sets its height.
+  const rows = Array.from(root.querySelectorAll("tr"));
+  const rowHeights = rows.map(row => row.getBoundingClientRect().height);
+  rows.forEach((row, i) => {
+    const height = rowHeights[i]!;
+    if (height) row.style.height = Math.ceil((height - .05) / step) * 5 + "mm";
+  });
   const blocks = Array.from(root.children).filter(el => el.matches("table,pre,blockquote,figure,ul,ol") || el.querySelector("img"));
   const slots = blocks.map(el => {
     const slot = doc.createElement("div");

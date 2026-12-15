@@ -1,6 +1,6 @@
-import { drawPencilTables } from "./pdfPencil";
+import { drawPencilFrames, drawPencilTables } from "./pdfPencil";
 import { pdfSizeChoice, pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
-import { addPaper, pdfHeights } from "./pdfPaper";
+import { addPaper, pdfHeights, snapBlocks } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportPagePdf, pagePdfContent, pdfStyles } from "./exportPagePdf";
 import { serializeTable } from "./markdownTools";
@@ -89,5 +89,38 @@ describe("PDF pencil borders", () => {
     const counts = Array.from(doc.querySelectorAll("th,td"), el => el.querySelectorAll(".pdf-pencil path").length);
     expect(counts).toEqual(font === "MP_Hand" || font === "Handy" ? [20, 15, 10] : [0, 0, 0]);
     expect(doc.body.textContent).toBe("ABC");
+  });
+});
+
+describe("PDF grid and callouts", () => {
+  it("rounds individual header and body rows before measuring the table", () => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = '<div class="pdf-content"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>B</td></tr></tbody></table><p>C</p></div>';
+    const root = doc.querySelector<HTMLElement>(".pdf-content")!;
+    Object.defineProperty(root, "offsetWidth", { value: 840 });
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({ width: 840 } as DOMRect);
+    const rows = Array.from(doc.querySelectorAll("tr"));
+    rows.forEach((row, i) => {
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue({ height: i ? 53 : 40 } as DOMRect);
+    });
+    snapBlocks(doc);
+    expect(rows.map(row => row.style.height)).toEqual(["10mm", "15mm"]);
+    expect(root.querySelector(".pdf-block + p")?.textContent).toBe("C");
+  });
+
+  it.each(["MP_Hand", "Handy", ""])("adds three distinct decorative icons only for handwriting (%s)", font => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.dataset.font = font;
+    doc.body.innerHTML = '<div class="pdf-content">' + ["quote", "tip", "warning"].map(kind =>
+      `<blockquote class="nebula-quote-block quote-block-${kind}"><p>${kind}</p></blockquote>`
+    ).join("") + "</div>";
+    for (const block of doc.querySelectorAll("blockquote")) {
+      vi.spyOn(block, "getBoundingClientRect").mockReturnValue({ width: 640, height: 76 } as DOMRect);
+    }
+    drawPencilFrames(doc);
+    const frames = Array.from(doc.querySelectorAll('.pdf-frame[aria-hidden="true"]'));
+    expect(frames).toHaveLength(font ? 3 : 0);
+    expect(new Set(frames.map(frame => frame.querySelector(".pdf-symbol")!.getAttribute("d"))).size).toBe(font ? 3 : 0);
+    expect(doc.body.textContent).toBe("quotetipwarning");
   });
 });

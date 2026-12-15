@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- PDF: allineamento alla griglia dopo le tabelle e cornici a matita con icone per citazioni, suggerimenti e avvisi con MP_Hand e Handy.
+
 - MP_Hand 3.8 e bordi a matita fine per le tabelle PDF con MP_Hand e Handy.
 
 - MP_Hand 3.6 unisce automaticamente tt e TT nei PDF in tutti e quattro gli stili.
