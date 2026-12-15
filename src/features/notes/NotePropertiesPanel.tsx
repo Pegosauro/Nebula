@@ -4,7 +4,8 @@ import { basename, dirname, withoutMarkdownExtension } from "../../domain/path";
 import { findVaultEntry, folderOpeningNote } from "../../domain/vault";
 import { readableFileSystemError } from "../../infrastructure/filesystem/filesystemErrors";
 import { useVaultStore } from "../vault/vaultStore";
-import { readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
+import "./pdfFontPicker.css";
+import { pdfFontChoice, readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
 
 function TextProperty({ label, value, disabled, hint, onCommit }: { label: string; value: string; disabled: boolean; hint?: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value), [focused, setFocused] = useState(false);
@@ -68,6 +69,16 @@ export function NotePropertiesPanel({ path, content, readOnly, onChange, onHide 
       {select("status", "Stato", [["bozza", "Bozza"], ["pronta", "Pronta"], ["da aggiornare", "Da aggiornare"], ["archiviata", "Archiviata"]])}
       <TextProperty label="Revisione" value={values.revision} disabled={disabled("revision")} onCommit={value => change("revision", value)} />
       <TextProperty label="Tag" value={values.tags} disabled={disabled("tags")} hint="Separati da virgole" onCommit={value => change("tags", value)} />
+      <label className="note-property">
+        <span>Font PDF</span>
+        <select className="pdf-font-picker" aria-label="Font PDF" value={pdfFontChoice(values.pdfFont)}
+          disabled={disabled("pdfFont")} onChange={event => change("pdfFont", event.target.value)}>
+          <option value="">Predefinito</option>
+          <option value="MP_Hand">MP_Hand</option>
+          <option value="Handy">Handy</option>
+        </select>
+        <small>Solo stampa e PDF</small>
+      </label>
     </div>
     <FolderOpeningNoteProperty path={path} readOnly={readOnly} />
     {malformed || unsupported.length ? <p className="template-hint" role="status">{malformed ? "Il frontmatter non è chiuso." : `Proprietà YAML avanzate: ${unsupported.join(", ")}.`} Modificale in Sorgente.</p> : null}

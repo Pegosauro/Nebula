@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Proprietà della nota → Font PDF con anteprima, MP_Hand e Handy disponibili offline e sola data in alto nella stampa Chromium.
+
 - In Task → Lista, la riga scorre quando spunti o riapri una task, oppure sfuma se il filtro la nasconde. Rispettata la preferenza di movimento ridotto.
 
 - In Task → Lista, «Mostra completate» ricorda la scelta per il Vault. Le nuove task completate passano al Cestino dopo sette giorni dalla spunta e restano recuperabili per altri sette giorni.

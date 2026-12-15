@@ -1,0 +1,35 @@
+@import "../../fonts/pdfFonts.css";
+
+.note-property .pdf-font-picker:hover:enabled { border-color: var(--accent); }
+@supports (appearance: base-select) {
+  .note-property .pdf-font-picker, .pdf-font-picker::picker(select) {
+    appearance: base-select;
+  }
+  .pdf-font-picker::picker(select) {
+    min-width: min(290px, 94vw);
+    padding: 5px;
+    margin-block: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-float);
+    font: 13px system-ui, sans-serif;
+  }
+  .pdf-font-picker option {
+    padding: 8px 12px;
+    min-height: 48px;
+    border-radius: var(--radius-sm);
+    gap: 8px;
+  }
+  .pdf-font-picker option::after {
+    content: "Misure";
+    margin-left: auto;
+    width: 110px;
+    font: 16px system-ui, sans-serif;
+  }
+  .pdf-font-picker option[value="MP_Hand"]::after { font: 20px "MP_Hand", system-ui; }
+  .pdf-font-picker option[value="Handy"]::after { font: 24px "Handy", system-ui; }
+  .pdf-font-picker option:checked { background: var(--bg-selected); }
+  .pdf-font-picker option:hover, .pdf-font-picker option:focus-visible { background: var(--bg-hover); }
+}

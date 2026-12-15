@@ -1,0 +1,10 @@
+@font-face {
+  font-family: "MP_Hand";
+  src: url("./MP_Hand.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Handy";
+  src: url("./Handy.ttf") format("truetype");
+  font-display: swap;
+}

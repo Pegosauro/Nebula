@@ -6,16 +6,25 @@ import highlightStyles from "../../styles/highlight-colors.css?inline";
 import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
+import { pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
+import fontFaces from "../../fonts/pdfFonts.css?inline";
+
 export const pdfStyles = `
+${fontFaces}
+body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; font-size: 12pt; }
+body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; font-size: 15pt; }
+body[data-font] table { font-size: .82em; }
+.pdf-date { font: 10pt/1.3 system-ui, sans-serif; color: #586172; margin-bottom: 5mm; }
 @page { size: A4; margin: 18mm 16mm; }
 * { box-sizing: border-box; } html { color-scheme: light; }
 body { margin: 0; color: #20242c; background: white; font: 11pt/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
 h1,h2,h3,h4,h5,h6 { line-height: 1.25; break-after: avoid; margin: 1em 0 .5em; }
 @media print {
   @supports (box-decoration-break: clone) {
-    /* Keep the bottom inset in the document instead of the browser's URL margin. */
-    @page { margin-bottom: 0; }
-    .pdf-content { padding-bottom: 18mm; box-decoration-break: clone; }
+    /* Reserve both insets inside each page so Chromium omits the title and URL. */
+    @page { margin-top: 0; margin-bottom: 0; }
+    .pdf-date { position: fixed; top: 7mm; left: 0; }
+    .pdf-content { padding-block: 18mm; box-decoration-break: clone; }
   }
   hr { display: none; }
   /* Require preceding content and use one break for consecutive separators. */
@@ -61,6 +70,16 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     if(!doc || !win)throw new Error("Impossibile aprire l’esportazione PDF.");
     doc.documentElement.lang="it";
     const style=doc.createElement("style");style.textContent=pdfStyles;doc.head.append(style);
+    const date = doc.createElement("div");
+    date.className = "pdf-date";
+    date.textContent = new Date().toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+    doc.body.append(date);
+    const font = pdfFontChoice(readNoteProperties(content).values.pdfFont);
+    if (font) {
+      doc.body.dataset.font = font;
+      const faces = await doc.fonts.load(`16px "${font}"`).catch(() => []);
+      if (!faces.length) throw new Error(`Font ${font} non disponibile. Ricarica Nebula o scegli Predefinito.`);
+    }
     const article=pagePdfContent(content);doc.body.append(doc.adoptNode(article));
     await Promise.all([...article.querySelectorAll<HTMLElement>("[data-nebula-image]")].map(async placeholder=>{
       try {

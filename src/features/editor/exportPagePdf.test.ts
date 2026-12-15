@@ -28,6 +28,8 @@ describe("local page PDF export",()=>{
     expect(frame.contentDocument!.body.textContent).toContain("Contenuto corrente");
     expect(frame.contentDocument!.body.textContent).not.toContain("Nome della nota");
     expect(frame.contentDocument!.querySelector("pre code")?.textContent?.trimEnd()).toBe(code);
+    expect(frame.contentDocument!.querySelector(".pdf-date")?.textContent).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(frame.contentDocument!.body.dataset.font).toBeUndefined();
     expect(frame.contentDocument!.title).toBe("");expect(document.title).toBe(original);
     win.dispatchEvent(new Event("afterprint"));expect(frame.isConnected).toBe(false);
   });

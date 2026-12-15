@@ -6,6 +6,14 @@ import { parseWikilinks } from "../infrastructure/markdown/parseKnowledge";
 import { preparePersonalTemplate } from "../features/templates/preparePersonalTemplate";
 import { renderMarkdownSafe } from "../infrastructure/markdown/renderMarkdown";
 
+it("keeps the PDF font local to the note and restores its original text on reset", () => {
+  for (const source of ["# Nota", "---\r\ncustom: ok\r\n---\r\nTesto"]) {
+    const note = updateNoteProperty(source, "pdfFont", "Handy");
+    expect(readNoteProperties(note).values.pdfFont).toBe("Handy");
+    expect(updateNoteProperty(note, "pdfFont", "")).toBe(source);
+  }
+});
+
 describe("optional note properties", () => {
   it("leaves an ordinary note unchanged until a real property is set", () => {
     const source = "# Nota\n\nTesto **intatto**\n";
