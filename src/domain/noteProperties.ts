@@ -1,9 +1,17 @@
 /** A deliberately small, non-destructive editor for optional YAML properties.
  * Unknown keys, comments and the Markdown body remain byte-for-byte intact. */
-export const PROPERTY_KEYS = ["type", "category", "status", "revision", "tags", "pdfFont"] as const;
+export const PROPERTY_KEYS = ["type", "category", "status", "revision", "tags", "pdfFont", "pdfPaper", "pdfIntensity"] as const;
 export function pdfFontChoice(value: string) {
   return value === "MP_Hand" || value === "Handy" ? value : "";
 }
+export function pdfPaperSettings(values: { pdfPaper: string; pdfIntensity: string }) {
+  const { pdfPaper, pdfIntensity } = values;
+  return {
+    paper: pdfPaper === "grid" || pdfPaper === "dots" ? pdfPaper : "",
+    intensity: pdfIntensity === "light" || pdfIntensity === "medium" ? pdfIntensity : ""
+  } as const;
+}
+
 export type PropertyKey = typeof PROPERTY_KEYS[number];
 export interface Frontmatter { from: number; end: number; contentFrom: number; contentTo: number; newline: string }
 export function frontmatterRange(source: string): Frontmatter | undefined {
@@ -84,7 +92,7 @@ function decode(field: Field, key: PropertyKey): string | string[] | undefined {
   return values.every(value => value !== undefined) ? values as string[] : undefined;
 }
 export function readNoteProperties(source: string): { values: Record<PropertyKey, string>; unsupported: PropertyKey[]; malformed: boolean } {
-  const values: Record<PropertyKey, string> = { type: "", category: "", status: "", revision: "", tags: "", pdfFont: "" };
+  const values: Record<PropertyKey, string> = { type: "", category: "", status: "", revision: "", tags: "", pdfFont: "", pdfPaper: "", pdfIntensity: "" };
   const range = frontmatterRange(source);
   const unsupported: PropertyKey[] = [];
   if (range) for (const key of PROPERTY_KEYS) {

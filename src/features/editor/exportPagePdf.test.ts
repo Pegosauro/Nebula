@@ -1,3 +1,5 @@
+import { pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
+import { addPaper } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportPagePdf, pagePdfContent, pdfStyles } from "./exportPagePdf";
 import { serializeTable } from "./markdownTools";
@@ -32,5 +34,25 @@ describe("local page PDF export",()=>{
     expect(frame.contentDocument!.body.dataset.font).toBeUndefined();
     expect(frame.contentDocument!.title).toBe("");expect(document.title).toBe(original);
     win.dispatchEvent(new Event("afterprint"));expect(frame.isConnected).toBe(false);
+  });
+});
+
+describe("PDF paper", () => {
+  it("uses a blank sheet by default and ignores unknown YAML values", () => {
+    const doc = document.implementation.createHTMLDocument();
+    for (const pdfPaper of ["", "other"]) {
+      addPaper(doc, pdfPaperSettings({ pdfPaper, pdfIntensity: "unknown" }));
+      expect(doc.querySelector("svg")).toBeNull();
+    }
+  });
+  it.each(["grid", "dots"])("saves %s with the note and draws light vector marks", paper => {
+    const original = "---\r\npdfFont: MP_Hand\r\n---\r\nTesto";
+    const note = updateNoteProperty(updateNoteProperty(original, "pdfPaper", paper), "pdfIntensity", "light");
+    const doc = document.implementation.createHTMLDocument();
+    addPaper(doc, pdfPaperSettings(readNoteProperties(note).values));
+    const path = doc.querySelector(".pdf-paper-sheet path")!;
+    expect(path.getAttribute("stroke")).toBe(paper === "dots" ? "#a9bacd" : "#ccd7e4");
+    expect(path.getAttribute("d")!.split("M").length - 1).toBe(paper === "dots" ? 1961 : 90);
+    expect(updateNoteProperty(updateNoteProperty(note, "pdfPaper", ""), "pdfIntensity", "")).toBe(original);
   });
 });

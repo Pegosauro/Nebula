@@ -33,3 +33,33 @@
   .pdf-font-picker option:checked { background: var(--bg-selected); }
   .pdf-font-picker option:hover, .pdf-font-picker option:focus-visible { background: var(--bg-hover); }
 }
+
+.pdf-paper, .pdf-paper-options { display: flex; align-items: center; gap: 8px; }
+.pdf-paper {
+  border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px;
+  flex-wrap: wrap; gap: 12px 24px; font-size: 13px;
+}
+.pdf-paper > div:first-child { margin-right: auto; }
+.pdf-paper small { display: block; color: var(--text-secondary); font-size: 12px; margin-top: 4px; }
+.pdf-paper-options button {
+  background: var(--bg-app); border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 5px; width: 90px; color: var(--text-primary); font: inherit; font-size: 12px;
+}
+.pdf-paper-options button:enabled { cursor: pointer; }
+.pdf-paper-options button:hover:enabled { border-color: var(--accent); }
+.pdf-paper-options button:disabled { opacity: .65; }
+.pdf-paper-options button[aria-pressed=true] { border-color: var(--accent); background: var(--bg-selected); }
+.pdf-paper-options button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pdf-paper-options span {
+  display: block; height: 28px; margin-bottom: 4px; border-radius: 4px; background: #f7f9fc;
+  box-shadow: inset 0 0 0 1px #68768b40; position: relative; background-size: 8px 8px;
+}
+.pdf-paper-options [data-paper=grid] {
+  background-image: linear-gradient(#bccada 1px, transparent 1px), linear-gradient(90deg,#bccada 1px,transparent 1px);
+}
+.pdf-paper-options [data-paper=dots] { background-image: radial-gradient(#8e9eb3 1px, transparent 1px); }
+.pdf-paper-options b {
+  position: absolute; right: 2px; top: 2px; border-radius: 50%; width: 18px; line-height: 18px;
+  background: #7040d5; color: white;
+}
+.note-properties:has(.pdf-paper) { max-height: 48vh; overflow-y: auto; }

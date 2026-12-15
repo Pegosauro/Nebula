@@ -6,41 +6,46 @@ import highlightStyles from "../../styles/highlight-colors.css?inline";
 import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
-import { pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
+import { addPaper, alignPaper, snapBlocks } from "./pdfPaper";
+import { pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
 import fontFaces from "../../fonts/pdfFonts.css?inline";
 
 export const pdfStyles = `
 ${fontFaces}
-body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; font-size: 8.4pt; }
-body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; font-size: 10.5pt; }
-body[data-font] table { font-size: .82em; }
-.pdf-date { font: 10pt/1.3 system-ui, sans-serif; color: #586172; margin-bottom: 5mm; }
-@page { size: A4; margin: 18mm 16mm; }
+body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; }
+body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; }
+.pdf-date { position: fixed; top: 9mm; left: 20mm; font: 9pt/1.3 system-ui, sans-serif; color: #606b7b; }
+.pdf-paper-sheet { position: fixed; left: 14mm; top: 19mm; width: 182mm; height: 262mm; pointer-events: none; }
+@page { size: A4; margin: 0; }
 * { box-sizing: border-box; } html { color-scheme: light; }
-body { margin: 0; color: #20242c; background: white; font: 8.8pt/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
-h1,h2,h3,h4,h5,h6 { line-height: 1.25; break-after: avoid; margin: 1em 0 .5em; }
+body { margin: 0; color: #202735; background: white; font: var(--size-0, 4.2mm)/5mm system-ui, sans-serif; overflow-wrap: anywhere; }
+.pdf-content {
+  position: relative; top: var(--shift-0, 0px); width: 210mm;
+  padding: 25mm 20mm 17mm; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.pdf-block { display: flow-root; }
+.pdf-block > p:has(> img:only-child) { break-inside: avoid; }
+p,ul,ol,li { margin-block: 0; }
+h1,h2,h3,h4,h5,h6 { position: relative; font-weight: 700; line-height: 10mm; break-after: avoid; margin: 0; }
+h1 { font-size: var(--size-1, 9.8mm); top: var(--shift-1, 0px); }
+h2 { font-size: var(--size-2, 8.4mm); top: var(--shift-2, 0px); }
+h3 { font-size: var(--size-3, 7mm); top: var(--shift-3, 0px); }
+h4,h5,h6 { font-size: var(--size-4, 5.6mm); top: var(--shift-4, 0px); }
+:is(h1,h2,h3,h4,h5,h6):has(+ :not(h1,h2,h3,h4,h5,h6,hr)) { padding-bottom: 5mm; }
+hr { display: none; }
 @media print {
-  @supports (box-decoration-break: clone) {
-    /* Reserve both insets inside each page so Chromium omits the title and URL. */
-    @page { margin-top: 0; margin-bottom: 0; }
-    .pdf-date { position: fixed; top: 7mm; left: 0; }
-    .pdf-content { padding-block: 18mm; box-decoration-break: clone; }
-  }
-  hr { display: none; }
-  /* Require preceding content and use one break for consecutive separators. */
-  .pdf-content > :not(hr) ~ h2,
   .pdf-content > :not(hr) ~ hr + :not(hr) { break-before: page; }
-  .pdf-content > h1 + h2 { break-before: auto; }
 }
 p,li { orphans: 3; widows: 3; } img { max-width: 100%; height: auto; max-height: 245mm; object-fit: contain; break-inside: avoid; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 10pt; border: 1px solid #ddd; }
-code { font-family: ui-monospace, monospace; font-size: .9em; } blockquote { margin: 12pt 0; border-left: 3px solid #8b5cf6; padding: 6pt 12pt; background: #f6f4fb; }
-a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 7.2pt; margin: 12pt 0; }
-th,td { padding: 6pt; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
+pre { margin: 5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 5mm; border: 1px solid #ddd; }
+code { font-family: ui-monospace, monospace; font-size: .9em; } blockquote { margin: 5mm 0; border-left: 3px solid #8b5cf6; padding: 5mm; background: #f6f4fb; }
+a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: .82em; margin: 5mm 0; }
+th,td { padding: 2.5mm; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
 input[type=checkbox] { accent-color: #5d478f; } .image-error { color: #a32e2e; } video,audio { display: none; }
 body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 ${highlightStyles}
 ${quoteBlockStyles}
+.pdf-content blockquote.nebula-quote-block:is(.quote-block-quote,.quote-block-tip,.quote-block-warning) { margin: 5mm 0; padding-block: 5mm; border-block-width: 0; --quote-top: 5mm; }
 `;
 
 export function pagePdfContent(content: string): HTMLElement {
@@ -74,7 +79,9 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     date.className = "pdf-date";
     date.textContent = new Date().toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
     doc.body.append(date);
-    const font = pdfFontChoice(readNoteProperties(content).values.pdfFont);
+    const { values } = readNoteProperties(content);
+    addPaper(doc, pdfPaperSettings(values));
+    const font = pdfFontChoice(values.pdfFont);
     if (font) {
       doc.body.dataset.font = font;
       const styles = font === "MP_Hand" ? ["normal", "bold", "italic", "italic bold"] : ["normal"];
@@ -97,6 +104,8 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
       img.onload=()=>finish();img.onerror=()=>finish(true);
     })));
     await doc.fonts?.ready;
+    alignPaper(doc);
+    snapBlocks(doc);
     const finish=()=>cleanup();
     win.addEventListener("afterprint",finish,{once:true});
     // Retain image URLs while the system dialog is open, including Safari's asynchronous printer.

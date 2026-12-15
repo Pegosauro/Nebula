@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Carta PDF per nota con quadretti o puntini a 5 mm e intensità regolabile. Testo e titoli allineati alle righe su A4. Gli H2 non forzano più il cambio pagina.
+
 - MP_Hand usa i quattro stili originali anche nei PDF offline. Le note esistenti mantengono la scelta e la dimensione di 8,4 pt.
 
 - Ridotte le dimensioni dei caratteri nel PDF all’80% per il font predefinito e al 70% per MP_Hand e Handy, inclusi titoli e tabelle.

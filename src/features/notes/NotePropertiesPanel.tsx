@@ -5,7 +5,7 @@ import { findVaultEntry, folderOpeningNote } from "../../domain/vault";
 import { readableFileSystemError } from "../../infrastructure/filesystem/filesystemErrors";
 import { useVaultStore } from "../vault/vaultStore";
 import "./pdfFontPicker.css";
-import { pdfFontChoice, readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
+import { pdfPaperSettings, pdfFontChoice, readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
 
 function TextProperty({ label, value, disabled, hint, onCommit }: { label: string; value: string; disabled: boolean; hint?: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value), [focused, setFocused] = useState(false);
@@ -55,6 +55,7 @@ function FolderOpeningNoteProperty({ path, readOnly }: { path: string; readOnly:
 export function NotePropertiesPanel({ path, content, readOnly, onChange, onHide }: { path: string; content: string; readOnly: boolean; onChange: (content: string) => void; onHide: () => void }) {
   const { values, unsupported, malformed } = readNoteProperties(content);
   const [error, setError] = useState("");
+  const { paper, intensity } = pdfPaperSettings(values);
   const change = (key: PropertyKey, value: string) => {
     try { onChange(updateNoteProperty(content, key, value)); setError(""); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Impossibile aggiornare la proprietà."); }
@@ -78,6 +79,24 @@ export function NotePropertiesPanel({ path, content, readOnly, onChange, onHide 
           <option value="Handy">Handy</option>
         </select>
         <small>Solo stampa e PDF</small>
+      </label>
+    </div>
+    <div className="pdf-paper">
+      <div><strong>Carta PDF</strong><small>Solo stampa e PDF · Passo 5 mm</small></div>
+      <div className="pdf-paper-options" role="group" aria-label="Carta PDF">
+        {([["", "Bianca"], ["grid", "Quadretti"], ["dots", "Puntini"]] as const).map(([id, label]) =>
+          <button type="button" key={id} disabled={disabled("pdfPaper")} aria-pressed={paper === id}
+            onClick={() => { if (id !== paper) change("pdfPaper", id); }}>
+            <span aria-hidden="true" data-paper={id}>{paper === id && <b>✓</b>}</span>{label}
+          </button>)}
+      </div>
+      <label className="note-property">Intensità
+        <select value={intensity} disabled={!paper || disabled("pdfIntensity")}
+          onChange={event => change("pdfIntensity", event.target.value)}>
+          <option value="">Molto leggera</option>
+          <option value="light">Leggera</option>
+          <option value="medium">Media</option>
+        </select>
       </label>
     </div>
     <FolderOpeningNoteProperty path={path} readOnly={readOnly} />
