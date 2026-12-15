@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Ridotte le dimensioni dei caratteri nel PDF all’80% per il font predefinito e al 70% per MP_Hand e Handy, inclusi titoli e tabelle.
+
 - Proprietà della nota → Font PDF con anteprima, MP_Hand e Handy disponibili offline e sola data in alto nella stampa Chromium.
 
 - In Task → Lista, la riga scorre quando spunti o riapri una task, oppure sfuma se il filtro la nasconde. Rispettata la preferenza di movimento ridotto.

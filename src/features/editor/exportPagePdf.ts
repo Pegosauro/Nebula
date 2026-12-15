@@ -11,13 +11,13 @@ import fontFaces from "../../fonts/pdfFonts.css?inline";
 
 export const pdfStyles = `
 ${fontFaces}
-body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; font-size: 12pt; }
-body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; font-size: 15pt; }
+body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; font-size: 8.4pt; }
+body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; font-size: 10.5pt; }
 body[data-font] table { font-size: .82em; }
 .pdf-date { font: 10pt/1.3 system-ui, sans-serif; color: #586172; margin-bottom: 5mm; }
 @page { size: A4; margin: 18mm 16mm; }
 * { box-sizing: border-box; } html { color-scheme: light; }
-body { margin: 0; color: #20242c; background: white; font: 11pt/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+body { margin: 0; color: #20242c; background: white; font: 8.8pt/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
 h1,h2,h3,h4,h5,h6 { line-height: 1.25; break-after: avoid; margin: 1em 0 .5em; }
 @media print {
   @supports (box-decoration-break: clone) {
@@ -35,7 +35,7 @@ h1,h2,h3,h4,h5,h6 { line-height: 1.25; break-after: avoid; margin: 1em 0 .5em; }
 p,li { orphans: 3; widows: 3; } img { max-width: 100%; height: auto; max-height: 245mm; object-fit: contain; break-inside: avoid; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 10pt; border: 1px solid #ddd; }
 code { font-family: ui-monospace, monospace; font-size: .9em; } blockquote { margin: 12pt 0; border-left: 3px solid #8b5cf6; padding: 6pt 12pt; background: #f6f4fb; }
-a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 9pt; margin: 12pt 0; }
+a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 7.2pt; margin: 12pt 0; }
 th,td { padding: 6pt; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
 input[type=checkbox] { accent-color: #5d478f; } .image-error { color: #a32e2e; } video,audio { display: none; }
 body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
