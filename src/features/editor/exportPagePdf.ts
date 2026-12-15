@@ -12,7 +12,7 @@ import fontFaces from "../../fonts/pdfFonts.css?inline";
 
 export const pdfStyles = `
 ${fontFaces}
-body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; }
+body[data-font="MP_Hand"] { font-family: "MP_Hand", system-ui, sans-serif; font-variant-ligatures: common-ligatures; }
 body[data-font="Handy"] { font-family: "Handy", system-ui, sans-serif; }
 .pdf-date { position: fixed; top: 9mm; left: 20mm; font: 9pt/1.3 system-ui, sans-serif; color: #606b7b; }
 .pdf-paper-sheet { position: fixed; left: 14mm; top: 19mm; width: 182mm; height: 262mm; pointer-events: none; }

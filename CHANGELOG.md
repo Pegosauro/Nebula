@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- MP_Hand 3.6 unisce automaticamente tt e TT nei PDF in tutti e quattro gli stili.
+
 - Dimensione PDF per nota con Piccolo, Standard e Grande. Titoli standard ridotti di 1 mm, interlinea invariata.
 
 - Carta PDF per nota con quadretti o puntini a 5 mm e intensità regolabile. Testo e titoli allineati alle righe su A4. Gli H2 non forzano più il cambio pagina.
