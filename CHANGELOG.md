@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- MP_Hand 3.8 e bordi a matita fine per le tabelle PDF con MP_Hand e Handy.
+
 - MP_Hand 3.6 unisce automaticamente tt e TT nei PDF in tutti e quattro gli stili.
 
 - Dimensione PDF per nota con Piccolo, Standard e Grande. Titoli standard ridotti di 1 mm, interlinea invariata.

@@ -21,6 +21,7 @@ Per cambiare l’icona di un **Pulsante di testo**, apri la configurazione con i
 I link HTTP e HTTPS su una riga a sé appaiono come schede. In **Scrivi**, usa il tasto destro o **⋯** per cambiare testo, indirizzo, icona e colore. Nel corpo di una frase il link resta sottolineato e il tasto destro permette di modificare testo e indirizzo. Le schede restano normali collegamenti Markdown e salvano l’aspetto nel titolo del link.
 
 In **Proprietà → Font PDF** scegli Predefinito, MP_Hand o Handy. In stampa usa A4 al 100%. La scelta vale per stampa e PDF anche offline. MP_Hand include Regular, Bold, Italic e Bold Italic. Per Handy il browser simula grassetto e corsivo.
+Con MP_Hand 3.8 e Handy i bordi delle tabelle in stampa e nei PDF hanno un tratto a matita fine. Predefinito mantiene i bordi uniformi.
 
 **Carta PDF** offre pagina bianca, quadretti o puntini da 5 mm con tre intensità. La nota salva le preferenze in `pdfFont`, `pdfSize`, `pdfPaper` e `pdfIntensity`. Senza impostazioni la pagina è bianca. In **Dimensione PDF**, Standard usa 3 mm per il corpo e 6/5/4/3 mm per H1–H4, calibrati sulla H maiuscola. Piccolo riduce tutte le altezze di 1 mm e Grande le aumenta di 1 mm. Standard è la scelta iniziale e rimuove il campo `pdfSize`. Le linee di base distano 5 mm nel testo ordinario e 10 mm nei titoli e nei passaggi fra titoli e testo. Gli H2 proseguono sulla pagina corrente. Il **Separatore** manda il contenuto successivo a pagina nuova. La linea del separatore è visibile solo nella nota.
 

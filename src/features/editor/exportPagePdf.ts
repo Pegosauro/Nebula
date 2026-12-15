@@ -6,6 +6,7 @@ import highlightStyles from "../../styles/highlight-colors.css?inline";
 import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
+import { drawPencilTables } from "./pdfPencil";
 import { addPaper, alignPaper, snapBlocks } from "./pdfPaper";
 import { pdfSizeChoice, pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
 import fontFaces from "../../fonts/pdfFonts.css?inline";
@@ -41,6 +42,9 @@ pre { margin: 5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; background:
 code { font-family: ui-monospace, monospace; font-size: .9em; } blockquote { margin: 5mm 0; border-left: 3px solid #8b5cf6; padding: 5mm; background: #f6f4fb; }
 a { color: #49398d; text-decoration: underline; } table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: .82em; margin: 5mm 0; }
 th,td { padding: 2.5mm; border: 1px solid #828d9e; vertical-align: top; overflow-wrap: anywhere; } th { background: #f0f1f4; } thead:not([hidden]) { display: table-header-group; } tr { break-inside: avoid; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) table { border-collapse: separate; border-spacing: 0; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) :is(th,td) { position: relative; border: 0; }
+.pdf-pencil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; fill: none; stroke: #394150; stroke-opacity: .32; stroke-width: .13; stroke-linecap: round; stroke-linejoin: round; }
 input[type=checkbox] { accent-color: #5d478f; } .image-error { color: #a32e2e; } video,audio { display: none; }
 body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 ${highlightStyles}
@@ -106,6 +110,7 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     await doc.fonts?.ready;
     alignPaper(doc, pdfSizeChoice(values.pdfSize));
     snapBlocks(doc);
+    drawPencilTables(doc);
     const finish=()=>cleanup();
     win.addEventListener("afterprint",finish,{once:true});
     // Retain image URLs while the system dialog is open, including Safari's asynchronous printer.

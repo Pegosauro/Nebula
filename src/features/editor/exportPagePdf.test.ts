@@ -1,3 +1,4 @@
+import { drawPencilTables } from "./pdfPencil";
 import { pdfSizeChoice, pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
 import { addPaper, pdfHeights } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -71,5 +72,22 @@ describe("PDF sizes", () => {
     expect(heights(small)).toEqual([2, 5, 4, 3, 2]);
     expect(heights(large)).toEqual([4, 7, 6, 5, 4]);
     expect(updateNoteProperty(large, "pdfSize", "")).toBe(source);
+  });
+});
+
+describe("PDF pencil borders", () => {
+  it.each(["MP_Hand", "Handy", "", "unknown"])("draws shared edges once for %s", font => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.dataset.font = font;
+    doc.body.innerHTML = '<div class="pdf-content"><table><tr><th colspan="2">A</th></tr><tr><td>B</td><td>C</td></tr></table></div>';
+    const boxes = [[0, 0, 100], [0, 0, 100], [0, 20, 50], [50, 20, 50]] as const;
+    doc.querySelectorAll("table,th,td").forEach((el, i) => {
+      const [left, top, width] = boxes[i]!;
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ left, top, width, height: 20 } as DOMRect);
+    });
+    drawPencilTables(doc);
+    const counts = Array.from(doc.querySelectorAll("th,td"), el => el.querySelectorAll(".pdf-pencil path").length);
+    expect(counts).toEqual(font === "MP_Hand" || font === "Handy" ? [20, 15, 10] : [0, 0, 0]);
+    expect(doc.body.textContent).toBe("ABC");
   });
 });
