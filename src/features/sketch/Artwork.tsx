@@ -14,10 +14,8 @@ function stroke(points: Point[], loop: boolean, rough: boolean) {
 }
 
 function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:number}) {
-  const {project}=projection(d);
+  const {project}=projection({...d,frame:s.frame});
   const front=vertices(s).map(p=>project(p)), loop=!!closed(s);
-  const depth=loop && d.mode!=="2D" ? (s.depth??0)*4 : 0;
-  const back=vertices(s).map(p=>project(p,depth));
   const [a,b]=front;
   const outline=stroke(front,loop,d.hand && s.kind!=="pen");
   const text=(p:Point,label:string,center=false)=><text x={p[0]} y={p[1]} textAnchor={center?"middle":"start"}
@@ -29,21 +27,7 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
     const tip=(r:number):Point=>[p[0]-12*Math.cos(r),p[1]-12*Math.sin(r)];
     return <path d={stroke([tip(angle-.4),p,tip(angle+.4)],false,d.hand)} fill="none"/>;
   };
-  // Only draw the walls facing the viewer, independent of contour winding.
-  const winding=Math.sign(front.reduce((sum,[x,y],i)=>{
-    const [u,v]=front[(i+1)%front.length];return sum+x*v-y*u;
-  },0));
-  const sides=depth ? front.map(([x,y],i)=>{
-    const j=(i+1)%front.length, [u,v]=front[j];
-    const visible=winding*((u-x)*(back[i][1]-y)-(v-y)*(back[i][0]-x))<0;
-    return {i,j,visible,order:(x+u)*Math.sin(d.mode==="Isometria"?Math.PI/4:d.yaw*Math.PI/180)+(y+v)*Math.sin(d.pitch*Math.PI/180)};
-  }).filter(side=>side.visible).sort((a,b)=>a.order-b.order) : [];
   return <g data-item={index} stroke={s.color} strokeWidth={d.hand?2.3:2} strokeLinejoin="round" strokeLinecap="round" fill="none">
-    {sides.map(({i,j})=>{
-      const wall=stroke([front[i],front[j],back[j],back[i]],true,d.hand);
-      return <g key={i}><path d={wall} fill="white"/><path d={wall} fill={s.color} fillOpacity={Math.abs(front[i][0]-front[j][0])<1?.32:.14}/></g>;
-    })}
-    {loop && depth>0 && <path d={outline} fill="white"/>}
     <path d={outline} fill={loop?s.color:"none"} fillOpacity={loop?.09:0}/>
     {loop && d.hand && <path d={outline} fill="url(#hatch)" stroke="none"/>}
     {d.hand && s.kind!=="pen" && <path d={stroke(front,loop,false)} opacity=".4" strokeWidth="1" transform="translate(.8 -.6)"/>}
@@ -54,14 +38,15 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
 export function measure(s:Shape){
   return +(distance(s.points[0],s.points[1])/4).toFixed(1)+" mm";
 }
-export const Artwork=memo(function Artwork({drawing:d}:{drawing:Drawing}) {
+export const Artwork=memo(function Artwork({drawing:d,model}:{drawing:Drawing;model?:ReturnType<typeof import("./solids").renderModel>}) {
   return <>
     <defs>
       <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#6981a2" strokeWidth=".8" opacity=".55"/></pattern>
     </defs>
     <g data-art="">
       {d.photo && <image href={d.photo} width="900" height="480"/>}
-      {d.shapes.map((shape,index)=><Item key={index} shape={shape} drawing={d} index={index}/>)}
+      {model&&<image href={model.url} x={model.x} y={model.y} width={model.width} height={model.height}/>}
+      {d.shapes.map((shape,index)=>model&&closed(shape)&&shape.depth?null:<Item key={index} shape={shape} drawing={d} index={index}/>)}
     </g>
   </>;
 });

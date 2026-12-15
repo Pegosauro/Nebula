@@ -1,0 +1,99 @@
+import {ExtrudeGeometry,Matrix4,Shape as Contour,Vector3 as V} from "three";
+import {Brush,Evaluator,SUBTRACTION} from "three-bvh-csg";
+import {closed,vertices,type Drawing,type Point,type Shape} from "./geometry";
+import {axes,camera,type Frame} from "./space";
+
+const cache=new WeakMap<Shape,Brush>();
+function mesh(s:Shape){
+  const cached=cache.get(s);if(cached)return cached;
+  const path=new Contour();
+  vertices(s).forEach(([x,y],i)=>i?path.lineTo(x-450,y-240):path.moveTo(x-450,y-240));
+  const {o,u,v,n}=axes(s.frame);
+  const outward=s.frame&&!s.cut;
+  const depth=4*s.depth!;
+  const geo=new ExtrudeGeometry(path,{depth:depth+(s.cut?.2:0),bevelEnabled:false});
+  if(!outward)geo.translate(0,0,-depth-(s.cut?.1:0));
+  geo.applyMatrix4(new Matrix4().makeBasis(u,v,n).setPosition(o));
+  const brush=new Brush(geo);cache.set(s,brush);return brush;
+}
+
+type Face={a:V;b:V;c:V;n:V;index:number;color:string};
+const evaluator=new Evaluator();
+evaluator.useGroups=false;
+export function build(shapes:Shape[]){
+  const faces:Face[]=[];
+  shapes.forEach((s,index)=>{
+    if(!closed(s)||!s.depth||s.cut)return;
+    let solid=mesh(s);
+    for(const cut of shapes.slice(index+1))if(cut.cut&&cut.depth&&closed(cut))
+      solid=evaluator.evaluate(solid,mesh(cut),SUBTRACTION);
+    const geo=solid.geometry,pos=geo.getAttribute("position");
+    const vertex=(i:number)=>new V().fromBufferAttribute(pos,geo.index?geo.index.getX(i):i);
+    for(let i=0;i<(geo.index?.count??pos.count);i+=3){
+      const a=vertex(i),b=vertex(i+1),c=vertex(i+2);
+      const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      faces.push({a,b,c,n,index,color:s.color});
+    }
+  });
+  return faces;
+}
+
+// Orthographic depth buffer shared by rendering and face picking. No GPU required.
+export function renderModel(d:Drawing,faces:Face[],scale=1){
+  const {view,eye}=camera(d);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const f of faces)for(const v of [f.a,f.b,f.c]){
+    const [x,y]=view(v);
+    x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
+  }
+  x0=Math.floor(x0)-3;y0=Math.floor(y0)-3;
+  const w=Math.ceil(x1)-x0+3,h=Math.ceil(y1)-y0+3;
+  scale=Math.min(scale,1800/Math.max(w,h));
+  const width=Math.ceil(w*scale),height=Math.ceil(h*scale);
+  const stride=Math.max(1,Math.round(scale));
+  const z=new Float32Array(width*height).fill(-Infinity),ids=new Int32Array(z.length).fill(-1);
+  const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d")!,image=ctx.createImageData(width,height);
+  const xy=(v:V)=>view(v).map((i,j)=>scale*(i-(j?y0:x0)));
+  faces.forEach(({a,b,c,n},id)=>{
+    if(n.dot(eye)<=0)return;
+    const [x,y]=xy(a),[u,v]=xy(b),[q,r]=xy(c);
+    const det=(u-x)*(r-y)-(v-y)*(q-x);
+    if(Math.abs(det)<1e-7)return;
+    const za=a.dot(eye),zb=b.dot(eye)-za,zc=c.dot(eye)-za;
+    const left=Math.max(0,Math.floor(Math.min(x,u,q))),right=Math.min(width,Math.ceil(Math.max(x,u,q)));
+    const bottom=Math.min(height,Math.ceil(Math.max(y,v,r)));
+    for(let j=Math.max(0,Math.floor(Math.min(y,v,r)));j<bottom;j++)for(let i=left;i<right;i++){
+      const l=((i+.5-x)*(r-y)-(j+.5-y)*(q-x))/det;
+      const m=((u-x)*(j+.5-y)-(v-y)*(i+.5-x))/det;
+      if(l< -1e-6||m< -1e-6||l+m>1.000001)continue;
+      const depth=za+l*zb+m*zc,k=j*width+i;
+      if(depth>z[k]){z[k]=depth;ids[k]=id;}
+    }
+  });
+  const rgb=faces.map(f=>[1,3,5].map(i=>parseInt(f.color.slice(i,i+2),16)));
+  for(let k=0;k<ids.length;k++){
+    const id=ids[k];if(id<0)continue;
+    const f=faces[id];
+    let edge=false;
+    for(const j of [k-stride,k+stride,k-width*stride,k+width*stride]){
+      const other=faces[ids[j]];
+      if(!other||other.index!==f.index||other.n.dot(f.n)<.95||Math.abs(z[k]-z[j])>10){edge=true;break;}
+    }
+    const hatch=d.hand&&((k%width+Math.floor(k/width))%(9*scale)<scale);
+    const strength=edge?1:.24+.12*f.n.y+.09*f.n.x+(hatch?.14:0);
+    for(let i=0;i<3;i++)image.data[4*k+i]=255-(255-rgb[id][i])*strength;
+    image.data[4*k+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+  function pick([x,y]:Point){
+    if(x<x0||x>=x0+w||y<y0||y>=y0+h)return;
+    const f=faces[ids[Math.floor((y-y0)*scale)*width+Math.floor((x-x0)*scale)]];
+    if(!f)return;
+    const n=f.n,u=Math.abs(n.y)>.99?new V(1,0,0):new V(0,1,0).cross(n).normalize();
+    const v=n.clone().cross(u).normalize();
+    const frame:Frame={o:n.clone().multiplyScalar(n.dot(f.a)).toArray(),u:u.toArray(),v:v.toArray()};
+    return {frame,index:f.index,yaw:Math.atan2(n.x,n.z)*180/Math.PI,pitch:-Math.asin(Math.max(-1,Math.min(1,n.y)))*180/Math.PI};
+  }
+  return {url:canvas.toDataURL(),pick,x:x0,y:y0,width:w,height:h};
+}

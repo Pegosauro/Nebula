@@ -27,6 +27,31 @@ for (const width of [1280,1920]) test("Schizzo modificabile nel Vault "+width,as
   await expect(svg).toBeVisible();
   const paper=(await svg.boundingBox())!;
   const px=paper.x+paper.width/2,py=paper.y+paper.height/2;
+  if(width===1280){
+    await button("Matita").click();
+    await page.mouse.move(px-130,py-90);await page.mouse.down();
+    for(const [a,b] of [[-132,90],[130,92],[128,-90]])await page.mouse.move(px+a,py+b,{steps:5});
+    await page.waitForTimeout(540);await page.mouse.up();
+    await expect(svg.locator("[data-handle]")).toHaveCount(4);
+    await page.keyboard.press("Control+z");
+    await button("Rettangolo").click();
+    await page.mouse.move(px-140,py-110);await page.mouse.down();
+    await page.mouse.move(px+140,py+110,{steps:5});await page.mouse.up();
+    await button("Estrudi").click();
+    await page.mouse.dblclick(px,py);
+    await expect(dialog.getByText(/Faccia attiva/)).toBeVisible();
+    await button("Ellisse").click();
+    await page.mouse.move(px-26,py-26);await page.mouse.down();
+    await page.mouse.move(px+26,py+26,{steps:4});await page.mouse.up();
+    await button("Foro").click();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("foro.png")});
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+  }
   await button("Rettangolo").click();
   await page.mouse.move(px-80,py-40);
   await page.mouse.down();await page.mouse.move(px+80,py+40,{steps:5});await page.mouse.up();
@@ -37,7 +62,7 @@ for (const width of [1280,1920]) test("Schizzo modificabile nel Vault "+width,as
   await page.keyboard.press("Enter");
   await expect(svg.locator("[data-item] path").first()).toBeVisible();
   await page.keyboard.press("Control+z");
-  await button("2D").click();
+  await dialog.getByRole("button",{name:"Schizzo",exact:true}).click();
   await button("Staffa a L").click();await button("Estrudi").click();
   await expect(dialog.getByLabel("Profondità")).toHaveValue("50");
   await dialog.getByLabel("Profondità").fill("32");

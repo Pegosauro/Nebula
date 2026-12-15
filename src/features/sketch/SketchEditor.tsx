@@ -1,4 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { guide } from "./smart";
+import { planes, axes, camera } from "./space";
+import { build, renderModel } from "./solids";
+import { useMemo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowUpRight, Box, Check, Circle, Copy, Download, Eraser, Expand, ImagePlus, Magnet, Minus, MousePointer2, Orbit, Pencil, Redo2, Ruler, Shrink, Square, Trash2, Type, Undo2, VectorSquare, X, FolderOpen } from "lucide-react";
 import { useBackdropDismiss } from "../../components/ui/popupDismissal";
 import { resolveImagePath } from "../../infrastructure/filesystem/vaultImages";
@@ -17,7 +20,7 @@ const tools=[
 ] as const;
 type Tool=typeof tools[number][0];
 type Props={path:string;source?:string;close:()=>void;save:(svg:string)=>Promise<void>};
-type Drag={base:Drawing;start:Point;screen:Point;index:number;last:Drawing;handle?:number;pointer:number};
+type Drag={orbit?:boolean;raw?:Drawing;fixed?:Shape;anchor?:Point;base:Drawing;start:Point;screen:Point;index:number;last:Drawing;handle?:number;pointer:number};
 const colors=["#264672","#7657d6","#147866","#c24142","#202633"];
 const errorText=(e:unknown)=>e instanceof Error?e.message:"Operazione non riuscita.";
 const offset=(s:Shape,dx:number,dy:number):Shape=>({...s,points:s.points.map(([x,y])=>[x+dx,y+dy])});
@@ -36,6 +39,34 @@ export default function SketchEditor({path,source,close,save}:Props){
   const timer=useRef<number>(0);
   const [library,showLibrary]=useState(false);
   const current=d.shapes[selected],{project,inverse}=projection(d);
+  const [view,viewTo]=useState([0,0,900,480]);
+  const pan=useRef<number[]|undefined>(undefined);
+  const [assist,show]=useState("");
+  const [angle,tolerance]=useState(6);
+  const model=d.mode!=="2D";
+  const active=model?d.frame:undefined;
+  const nearby=d.shapes.filter(s=>JSON.stringify(s.frame)===JSON.stringify(active));
+  const solids=useMemo(()=>{
+    if(!model)return [];
+    try{return build(d.shapes);}catch{return null;}
+  },[model,d.shapes]);
+  const rendered=useMemo(()=>solids?.length?renderModel(d,solids,drag.current?1:2):undefined,[solids,d.yaw,d.pitch,d.hand]);
+  function resetView(){
+    const bounds=canvas.current?.querySelector<SVGGElement>("[data-art]")?.getBBox();
+    if(!bounds||(!bounds.width&&!bounds.height)){viewTo([0,0,900,480]);return;}
+    const w=Math.max(bounds.width+100,(bounds.height+60)*900/480,150),h=w*480/900;
+    viewTo([bounds.x+(bounds.width-w)/2,bounds.y+(bounds.height-h)/2,w,h]);
+  }
+  function plane(i:number){
+    commit({...d,frame:i===0?undefined:planes[i],yaw:45,pitch:35.264});
+    changeTool("pen");
+  }
+  function face(p:Point){
+    const hit=rendered?.pick(p);if(!hit)return;
+    const {frame,yaw,pitch}=hit;
+    commit({...d,frame,yaw,pitch});changeTool("pen");
+    show("Faccia attiva · Disegna un contorno da estrudere o forare");
+  }
   const empty=!d.photo&&!d.shapes.length;
   const dirty=d!==original.current||!!poly.length;
   useLayoutEffect(()=>{
@@ -64,10 +95,11 @@ export default function SketchEditor({path,source,close,save}:Props){
     set(next);fail("");
   }
   function changeTool(t:Tool){
-    setPoly([]);point(undefined);setTool(t);
+    show("");setPoly([]);point(undefined);setTool(t);
     if(t!=="select")select(-1);
   }
   function history(redo=false){
+    canvas.current?.focus();
     if(poly.length){setPoly(poly.slice(0,-1));return;}
     const next=(redo?future:past).current.pop();if(!next)return;
     (redo?past:future).current.push(d);set(next);select(-1);changeTool("select");
@@ -84,13 +116,13 @@ export default function SketchEditor({path,source,close,save}:Props){
     commit({...d,shapes:d.shapes.filter((_,k)=>k!==i)});select(-1);
   }
   function finishProfile(){
-    if(poly.length>=3)add({kind:"poly",points:poly,color});
+    if(poly.length>=3)add({kind:"poly",points:poly,color,frame:active});
   }
   function mode(m:Drawing["mode"],extrude=false){
     const target=closed(current)?selected:d.shapes.findLastIndex(s=>closed(s));
     const shapes=d.shapes.map((s,i)=>i===target && m==="3D" && (!s.depth || extrude) ? {...s,depth:s.depth||50}:s);
-    commit({...d,mode:m,shapes});
-    changeTool(m==="3D"?"rotate":m==="Isometria"?"poly":"select");
+    commit({...d,mode:m==="Isometria"?"3D":m,shapes,...(m==="Isometria"?{yaw:45,pitch:35.264,frame:undefined}:{})});
+    changeTool(m==="3D"?"rotate":m==="Isometria"?(d.shapes.length?"rotate":"poly"):"pen");
     if(m==="3D")select(target);
   }
   const screen=(e:PointerEvent<SVGSVGElement>):Point=>{
@@ -100,15 +132,29 @@ export default function SketchEditor({path,source,close,save}:Props){
   const position=(e:PointerEvent<SVGSVGElement>)=>{
     const p=inverse(screen(e));
     if(tool==="pen"||tool==="select"||e.altKey)return p;
-    return snap(p,d.shapes,grid);
+    return snap(p,nearby,grid);
   };
   function down(e:PointerEvent<SVGSVGElement>){
-    if(!e.isPrimary||e.button!==0||busy||drag.current)return;
+    if(!e.isPrimary||busy||drag.current)return;
+    if(e.button===1){
+      e.preventDefault();canvas.current!.setPointerCapture(e.pointerId);
+      pan.current=[e.clientX,e.clientY,...view];return;
+    }
+    const orbit=model&&(e.button===2||tool==="rotate");
+    if(!orbit&&e.button!==0)return;
     e.preventDefault();canvas.current!.focus();
     const p=position(e),target=e.target as Element;
-    const hit=Number(target.closest("[data-item]")?.getAttribute("data-item")??-1);
+    if(orbit){
+      canvas.current!.setPointerCapture(e.pointerId);
+      drag.current={base:d,last:d,start:p,screen:screen(e),index:-1,pointer:e.pointerId,orbit:true};return;
+    }
+    if(model&&tool!=="select"&&tool!=="erase"&&Math.abs(axes(active).n.dot(camera(d).eye))<.08){
+      fail("Piano visto di taglio. Ruota la vista o scegli un altro piano.");return;
+    }
+    const hit=Number(target.closest("[data-item]")?.getAttribute("data-item")??rendered?.pick(screen(e))?.index??-1);
+    if(tool==="pen"){select(-1);show("");}
     if(tool==="erase"){remove(hit);return;}
-    if(tool==="text"){add({kind:"text",points:[p],label:"Testo",color});return;}
+    if(tool==="text"){add({kind:"text",points:[p],frame:active,label:"Testo",color});return;}
     if(tool==="poly"){
       if(poly.length>=3 && (distance(p,poly[0])<14 || e.detail>=2))finishProfile();
       else if(!poly.length||distance(p,poly.at(-1)!)>2)setPoly([...poly,p]);
@@ -120,18 +166,23 @@ export default function SketchEditor({path,source,close,save}:Props){
       index=handle===null?hit:selected;
       select(index);if(index<0)return;
       setColor(d.shapes[index].color);
+      if(model&&d.shapes[index].depth)return;
     }
     canvas.current!.setPointerCapture(e.pointerId);
     drag.current={base:d,last:d,start:p,screen:screen(e),index,handle:handle===null?undefined:Number(handle),pointer:e.pointerId};
   }
   function move(e:PointerEvent<SVGSVGElement>){
     const g=drag.current;
+    if(pan.current){
+      const [x,y,a,b,w,h]=pan.current,k=canvas.current!.getScreenCTM()!.a;
+      viewTo([a-(e.clientX-x)/k,b-(e.clientY-y)/k,w,h]);return;
+    }
     if(!g){if(tool==="poly")point(position(e));return;}
     if(g.pointer!==e.pointerId)return;
     const {base,start,index}=g,shapes=base.shapes.slice();
     const [sx,sy]=screen(e);
-    if(tool==="rotate"){
-      g.last={...base,yaw:limit(base.yaw+(sx-g.screen[0])*.4,-80,80),pitch:limit(base.pitch-(sy-g.screen[1])*.4,-75,75)};
+    if(g.orbit){
+      g.last={...base,yaw:(base.yaw+(sx-g.screen[0])*.4)%360,pitch:limit(base.pitch-(sy-g.screen[1])*.4,-90,90)};
       set(g.last);return;
     }
     let p=position(e);
@@ -141,41 +192,57 @@ export default function SketchEditor({path,source,close,save}:Props){
         points[g.handle]=snap(p,[],grid&&!e.altKey);shapes[index]={...shapes[index],points};
       }else shapes[index]=offset(shapes[index],p[0]-start[0],p[1]-start[1]);
     }else if(tool==="pen"){
+      if(g.fixed&&g.anchor){
+        const a=closed(g.fixed)?g.fixed.points.reduce((far,v)=>distance(v,g.anchor!)>distance(far,g.anchor!)?v:far,g.fixed.points[0]):g.fixed.points[0];
+        const k=limit(distance(p,a)/Math.max(1,distance(g.anchor,a)),.1,8);
+        const points:Point[]=g.fixed.kind==="line"?[a,snap(guide(a,p,nearby,angle).point,nearby,false)]:
+          g.fixed.points.map(([x,y])=>[a[0]+(x-a[0])*k,a[1]+(y-a[1])*k]);
+        shapes[index]={...g.fixed,points};g.last={...base,shapes};set(g.last);return;
+      }
       const prev=g.last.shapes[index]?.points??[start];
       if(distance(p,prev.at(-1)!)<1.6 || prev.length>=12000)return;
-      shapes[index]={kind:"pen",points:[...prev,p],color};
+      shapes[index]={kind:"pen",points:[...prev,p],color,frame:active};
       clearTimeout(timer.current);
       timer.current=window.setTimeout(()=>{
         if(drag.current!==g)return;
-        const shape=recognize(shapes[index]);
+        const shape=recognize(shapes[index],nearby,angle);
+        if(shape.kind!=="pen"){
+          g.raw=g.last;g.fixed=shape;g.anchor=p;
+          show(shape.kind==="line"?"Linea · "+guide(start,p,nearby,angle).label:closed(shape)?"Profilo chiuso · E per estrudere":"Segmenti raddrizzati · Esc per il tratto originale");
+        }
         if(shape.kind!=="pen"){g.last={...base,shapes:[...base.shapes,shape]};set(g.last);}
-      },500);
-    }else if(tool!=="text"&&tool!=="erase"&&tool!=="poly"){
-      p=e.altKey?inverse([sx,sy]):snap(inverse([sx,sy]),base.shapes,grid);
+      },400);
+    }else if(tool!=="text"&&tool!=="erase"&&tool!=="poly"&&tool!=="rotate"){
+      p=e.altKey?inverse([sx,sy]):snap(inverse([sx,sy]),nearby,grid);
+      if((tool==="line"||tool==="arrow")&&!e.altKey&&!e.shiftKey){
+        const guided=guide(start,p,nearby,angle);p=snap(guided.point,nearby,false);show(guided.label);
+      }
       const dx=p[0]-start[0],dy=p[1]-start[1];
       if(e.shiftKey){
         if(tool==="rect"||tool==="ellipse")p=[p[0],start[1]+Math.sign(dy||1)*Math.abs(dx)];
         else p=Math.abs(dx)>Math.abs(dy)?[p[0],start[1]]:[start[0],p[1]];
       }
-      shapes[index]={kind:tool,points:[start,p],color};
+      shapes[index]={kind:tool,points:[start,p],color,frame:active};
     }
     g.last={...base,shapes};set(g.last);
   }
   function end(e:PointerEvent<SVGSVGElement>){
-    const g=drag.current;if(!g||g.pointer!==e.pointerId)return;
+    pan.current=undefined;const g=drag.current;if(!g||g.pointer!==e.pointerId)return;
     clearTimeout(timer.current);drag.current=null;
     const shape=g.last.shapes[g.index];
-    if(e.type!=="pointerup"||g.last===g.base|| (tool!=="rotate"&&tool!=="select"&&
+    if(e.type!=="pointerup"||g.last===g.base|| (!g.orbit&&tool!=="select"&&
       (!shape||shape.points.length===2 && distance(...shape.points as [Point,Point])<2))){
       set(g.base);return;
     }
     commit(g.last,g.base);
-    if(tool!=="rotate" && tool!=="pen"){
-      changeTool("select");select(g.index);
+    if(!g.orbit && (tool!=="pen"||g.fixed)){
+      changeTool(g.fixed&&!closed(shape)?"pen":"select");select(g.index);
+      if(g.fixed)show(closed(shape)?"Profilo chiuso · E per estrudere":"Tratto corretto · Ctrl Z per annullare");
     }
   }
   async function finish(){
     if(busy||drag.current)return;
+    if(!solids){fail("Geometria non valida. Annulla l’ultima modifica.");return;}
     if(poly.length){fail("Chiudi il profilo oppure premi Esc per annullarlo.");return;}
     if(!dirty||empty&&!source){close();return;}
     if(empty){fail("Per eliminare lo schizzo, selezionalo nella nota e premi Canc.");return;}
@@ -217,8 +284,8 @@ export default function SketchEditor({path,source,close,save}:Props){
     }catch(e){fail(errorText(e));}finally{wait(false);}
   }
   const hint=tool==="poly"?"Clic sui vertici · Invio per chiudere · Esc per annullare":
-    tool==="pen"?"Disegna liberamente · Tieni fermo il tratto per ½ secondo per regolarizzarlo":
-    tool==="rotate"?"Trascina per ruotare · Seleziona un profilo per estruderlo":
+    tool==="pen"?"Disegna liberamente · Tieni fermo il tratto per 0,4 secondi per regolarizzarlo":
+    tool==="rotate"?"Trascina per ruotare · Doppio clic sulla faccia per disegnare":
     tool==="select"?"Trascina per spostare · Canc per eliminare":
     tool==="erase"?"Tocca un elemento per eliminarlo":tool==="text"?"Clicca dove vuoi scrivere":"Trascina · Maiusc per vincolare · Alt per ignorare la griglia";
   return <dialog ref={dialog} className={"sketch"+(full?" expanded":"")} aria-label="Schizzo" {...backdrop}
@@ -226,10 +293,16 @@ export default function SketchEditor({path,source,close,save}:Props){
     onCancel={e=>{e.preventDefault();if(poly.length)changeTool("select");else cancel();}}
     onKeyDown={e=>{
       e.stopPropagation();
+      if(e.key==="Escape"&&drag.current){
+        e.preventDefault();const g=drag.current;clearTimeout(timer.current);
+        if(g.raw){g.last=g.raw;g.fixed=undefined;set(g.raw);show("");}else{set(g.base);drag.current=null;}return;
+      }
       if(busy||drag.current)return;
       const ctrl=e.ctrlKey||e.metaKey;
       if(ctrl&&e.key.toLowerCase()==="s"){e.preventDefault();void finish();return;}
       if(e.target instanceof HTMLInputElement){if(e.key==="Enter")canvas.current?.focus();return;}
+      if(e.key==="Tab"&&model&&e.target===canvas.current){e.preventDefault();plane((planes.findIndex(f=>JSON.stringify(f)===JSON.stringify(active??planes[0]))+1)%3);return;}
+      if(!ctrl&&e.key.toLowerCase()==="f")resetView();
       if(ctrl&&e.key.toLowerCase()==="z"){e.preventDefault();history(e.shiftKey);}
       if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();remove(selected);}
       if(poly.length&&e.key==="Enter"){e.preventDefault();finishProfile();}
@@ -237,7 +310,11 @@ export default function SketchEditor({path,source,close,save}:Props){
     }}>
     <fieldset disabled={busy||!ready}>
       <div className="sk-row sk-header">
-        {(["2D","Isometria","3D"] as const).map(m=><button key={m} aria-pressed={d.mode===m} onClick={()=>mode(m)}>{m}</button>)}
+        <button aria-pressed={!model} onClick={()=>mode("2D")}>Schizzo</button>
+        <button aria-pressed={model} onClick={()=>mode("3D")}>Modello</button>
+        <button title="Vista isometrica" onClick={()=>mode("Isometria")}>Isometria</button>
+        {model&&["Frontale","Sopra","Lato"].map((name,i)=><button key={name} aria-pressed={JSON.stringify(active??planes[0])===JSON.stringify(planes[i])} onClick={()=>plane(i)}>{name}</button>)}
+        <button title="Ripristina zoom (F)" onClick={resetView}>{Math.round(90000/view[2])}%</button>
         <i/>
         {[true,false].map(hand=><button key={String(hand)} aria-pressed={d.hand===hand} onClick={()=>commit({...d,hand})}>{hand?"A mano":"Preciso"}</button>)}
         <span/>
@@ -252,27 +329,33 @@ export default function SketchEditor({path,source,close,save}:Props){
           {tools.map(([key,name,Icon])=>key==="rotate"&&d.mode!=="3D"?null:
             <button key={key} aria-label={name} title={name} aria-pressed={tool===key} onClick={()=>changeTool(key)}><Icon/></button>)}
         </div>
-        <svg ref={canvas} className={"sk-paper sk-"+tool} tabIndex={0} aria-label="Foglio di disegno" viewBox="0 0 900 480"
+        <svg ref={canvas} className={"sk-paper sk-"+tool} tabIndex={0} aria-label="Foglio di disegno" viewBox={view.join(" ")} onContextMenu={e=>e.preventDefault()}
+          onDoubleClick={e=>{if(model&&(tool==="rotate"||tool==="select"))face(screen(e as PointerEvent<SVGSVGElement>));}}
+          onWheel={e=>{
+            if(drag.current)return;
+            const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(canvas.current!.getScreenCTM()!.inverse());
+            const k=limit(view[2]*(e.deltaY>0?1.15:1/1.15),90,3600)/view[2];
+            viewTo([p.x+(view[0]-p.x)*k,p.y+(view[1]-p.y)*k,view[2]*k,view[3]*k]);
+          }}
           onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
           {grid&&<g data-ui="" pointerEvents="none">
             {d.mode==="2D"?<><defs><pattern id="sk-dots" width="20" height="20" patternUnits="userSpaceOnUse" x="-2" y="-2"><circle cx="2" cy="2" r="1.2" fill="#c6ccdb"/></pattern></defs>
               <rect width="900" height="480" fill="url(#sk-dots)"/></>:
-              d.mode==="3D"?null:Array.from({length:101},(_,i)=>{
+              tool==="rotate"?null:Array.from({length:101},(_,i)=>{
                 const x=(i-50)*20;
                 return <g key={i} stroke="#e0e5ef" strokeWidth=".8">
-                  <polyline fill="none" points={[project([440,x],-2000),project([440,x],2000)].join(" ")}/>
-                  <line x1={project([x,0])[0]} x2={project([x,0])[0]} y1="0" y2="480"/>
+                  <polyline fill="none" points={[project([x,-2000]),project([x,3000])].join(" ")}/>
                   <polyline fill="none" points={[[...project([-2000,x])],[...project([3000,x])]].join(" ")}/>
                 </g>;
               })}
           </g>}
-          <Artwork drawing={d}/>
+          <Artwork drawing={d} model={rendered}/>
           {poly.length>0&&<g data-ui="" stroke={color} fill="none" strokeWidth="2">
             <polyline points={poly.map(p=>project(p)).join(" ")}/>
             {hover&&<polyline strokeDasharray="5 4" points={[project(poly.at(-1)!),project(hover)].join(" ")}/>}
             <circle cx={project(poly[0])[0]} cy={project(poly[0])[1]} r="6" fill="white"/>
           </g>}
-          {current&&tool==="select"&&<g data-ui="" fill="white" stroke="#7657d6" strokeWidth="2">
+          {current&&(!model||!current.depth)&&(tool==="select"||tool==="pen"&&!drag.current)&&<g data-ui="" fill="white" stroke="#7657d6" strokeWidth="2">
             {current.points.map((p,i)=>current.kind==="pen"&&i>0?null:<circle key={i} data-handle={current.kind==="pen"||current.kind==="text"?undefined:i} data-item={selected} cx={project(p)[0]} cy={project(p)[1]} r="5"/>)}
           </g>}
         </svg>
@@ -282,7 +365,9 @@ export default function SketchEditor({path,source,close,save}:Props){
         <button title="Aggancio alla griglia da 5 mm" aria-pressed={grid} onClick={()=>toggle(!grid)}><Magnet/>5 mm</button>
         <i/>
         {current&&(current.kind==="text"||current.kind==="dim")&&<input aria-label="Etichetta" ref={label} maxLength={180} placeholder={current.kind==="dim"?measure(current):"Testo"} value={current.label??""} onChange={e=>patch({label:e.target.value})}/>}
-        {closed(current)&&d.mode==="2D"&&<button onClick={()=>mode("3D",true)} title="Estrudi (E)"><Box/>Estrudi</button>}
+        {tool==="pen"&&<label>Angolo <input aria-label="Tolleranza angolare" type="number" min={1} max={15} value={angle} onChange={e=>tolerance(limit(+e.target.value,1,15))}/>°</label>}
+        {closed(current)&&(!model||!current.depth)&&<button onClick={()=>mode("3D",true)} title="Estrudi (E)"><Box/>Estrudi</button>}
+        {model&&closed(current)&&current.frame&&<button aria-pressed={!!current.cut} onClick={()=>patch({cut:!current.cut,depth:current.depth||50})}>Foro</button>}
         {closed(current)&&d.mode!=="2D"&&<label>Profondità <input type="number" aria-label="Profondità" min={0} max={150} value={current.depth??0} onChange={e=>patch({depth:limit(Number(e.target.value),0,150)})}/> mm</label>}
         {current&&<><button title="Duplica" onClick={()=>add(offset(current,20,20))}><Copy/></button><button title="Elimina" onClick={()=>remove(selected)}><Trash2/></button></>}
         {poly.length>=3&&<button onClick={finishProfile}>Chiudi profilo</button>}
@@ -296,7 +381,7 @@ export default function SketchEditor({path,source,close,save}:Props){
       </div>
       {library&&<Library choose={f=>void insert(f)}/>}
     </fieldset>
-    <div className="sk-status" role={error?"alert":"status"}>{busy?"Operazione in corso…":error||hint}
+    <div className="sk-status" role={error?"alert":"status"}>{busy?"Operazione in corso…":error||(!solids?"Geometria non valida. Annulla l’ultima modifica.":assist||hint)}
       {!busy&&!ready&&<button onClick={close}>Chiudi</button>}
     </div>
   </dialog>;

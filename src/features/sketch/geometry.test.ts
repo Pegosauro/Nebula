@@ -21,9 +21,38 @@ describe("Schizzi nelle note",()=>{
   it("legge solo metadati validi e impedisce risorse esterne",()=>{
     const drawing={...initial,shapes:[pen]};
     expect(readDrawing(encode(drawing))).toEqual(drawing);
-    for(const unsafe of [{photo:"https://example.org/a.png"},{yaw:90},{shapes:[{...pen,color:"url(#test)"}]},{shapes:[{...pen,points:[]}]}]){
+    for(const unsafe of [{photo:"https://example.org/a.png"},{yaw:390},{shapes:[{...pen,color:"url(#test)"}]},{shapes:[{...pen,points:[]}]}]){
       expect(()=>readDrawing(encode({...drawing,...unsafe}))).toThrow();
     }
     expect(()=>readDrawing("<svg/>")).toThrow();
   });
+});
+
+it("raddrizza una U aperta e una L chiusa senza perdere il rientro",()=>{
+  const u=recognize({...pen,points:[[0,1],[2,99],[101,100],[100,0]]});
+  expect(u.kind).toBe("chain");
+  expect(u.points[0][0]).toBeCloseTo(u.points[1][0]);
+  expect(u.points[1][1]).toBeCloseTo(u.points[2][1]);
+  const l=recognize({...pen,points:[[0,0],[32,1],[31,99],[140,101],[139,132],[1,131],[0,2]]});
+  expect(l.kind).toBe("poly");
+  expect(l.points).toHaveLength(6);
+});
+it("aggancia la direzione di un segmento obliquo esistente",()=>{
+  const result=recognize({...pen,points:[[0,0],[100,37]]},[{...pen,kind:"line",points:[[0,0],[100,36]]}]);
+  expect(result.points[1][1]/result.points[1][0]).toBeCloseTo(.36);
+});
+
+it("sottrae un foro passante nella mesh frontale",async()=>{
+  const {build}=await import("./solids");
+  const {planes}=await import("./space");
+  const body:Shape={...pen,kind:"rect",points:[[350,140],[550,340]],depth:20};
+  const hole:Shape={...pen,kind:"ellipse",frame:planes[0],points:[[420,210],[480,270]],cut:true,depth:30};
+  const mesh=build([body,hole]);
+  expect(mesh.length).toBeGreaterThan(12);
+  const {Ray,Vector3}=await import("three");
+  function hits(x:number){
+    const ray=new Ray(new Vector3(x,0,10),new Vector3(0,0,-1));
+    return mesh.some(f=>ray.intersectTriangle(f.a,f.b,f.c,false,new Vector3()));
+  }
+  expect(hits(0)).toBe(false);expect(hits(60)).toBe(true);
 });
