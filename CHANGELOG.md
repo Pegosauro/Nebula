@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Con MP_Hand e Handy il testo degli avvisi è arancione per intero in stampa e nei PDF.
+
 - PDF: allineamento alla griglia dopo le tabelle e cornici a matita con icone per citazioni, suggerimenti e avvisi con MP_Hand e Handy.
 
 - MP_Hand 3.8 e bordi a matita fine per le tabelle PDF con MP_Hand e Handy.

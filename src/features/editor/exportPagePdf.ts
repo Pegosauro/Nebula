@@ -55,8 +55,10 @@ body:is([data-font="MP_Hand"],[data-font="Handy"]) blockquote.nebula-quote-block
   break-inside: avoid;
 }
 body:is([data-font="MP_Hand"],[data-font="Handy"]) .nebula-quote-block > .quote-block-icon { display: none; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) .quote-block-warning > .quote-block-content { color: #a25b18; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) .quote-block-warning > .quote-block-content * { color: inherit; }
 body:is([data-font="MP_Hand"],[data-font="Handy"]) .quote-block-warning > .quote-block-content > p:first-child::first-line {
-  color: #a25b18; font-weight: 700;
+  font-weight: 700;
 }
 body:is([data-font="MP_Hand"],[data-font="Handy"]) .pdf-block:has(> .nebula-quote-block) + p { padding-top: 5mm; }
 .pdf-pencil.pdf-frame {
