@@ -31,7 +31,13 @@ export function addPaper(doc: Document, { paper, intensity }: Paper) {
 
 // Measure H in the actual system font. For the embedded fonts use the outlines
 // from the approved A4 sample, including the small overshoot of Handy.
-export function alignPaper(doc: Document) {
+export function pdfHeights(size: "small" | "large" | "") {
+  const delta = size === "large" ? 1 : size === "small" ? -1 : 0;
+  // Body, H1, H2, H3, H4. Keep the baseline grid independent of glyph height.
+  return [3, 6, 5, 4, 3].map(mm => mm + delta);
+}
+
+export function alignPaper(doc: Document, sizeChoice: "small" | "large" | "") {
   const win = doc.defaultView;
   if (!win || !doc.body.offsetWidth) return;
   const body = doc.body;
@@ -49,7 +55,7 @@ export function alignPaper(doc: Document) {
   const probe = doc.createElement("div");
   probe.style.cssText = "position:absolute;visibility:hidden;top:0;left:0;width:100mm";
   body.append(probe);
-  const rows = [3, 7, 6, 5, 4].map((height, index) => {
+  const rows = pdfHeights(sizeChoice).map((height, index) => {
     const row = doc.createElement("div");
     const size = height / (index ? bold : regular) + "mm";
     body.style.setProperty("--size-" + index, size);

@@ -1,5 +1,5 @@
-import { pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
-import { addPaper } from "./pdfPaper";
+import { pdfSizeChoice, pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
+import { addPaper, pdfHeights } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportPagePdf, pagePdfContent, pdfStyles } from "./exportPagePdf";
 import { serializeTable } from "./markdownTools";
@@ -54,5 +54,22 @@ describe("PDF paper", () => {
     expect(path.getAttribute("stroke")).toBe(paper === "dots" ? "#a9bacd" : "#ccd7e4");
     expect(path.getAttribute("d")!.split("M").length - 1).toBe(paper === "dots" ? 1961 : 90);
     expect(updateNoteProperty(updateNoteProperty(note, "pdfPaper", ""), "pdfIntensity", "")).toBe(original);
+  });
+});
+
+describe("PDF sizes", () => {
+  it("uses the reduced standard headings for existing notes and unrecognized sizes", () => {
+    for (const value of ["", "unknown"]) {
+      expect(pdfHeights(pdfSizeChoice(value))).toEqual([3, 6, 5, 4, 3]);
+    }
+  });
+  it("changes all five heights together and resets without losing other preferences", () => {
+    const source = '---\r\npdfFont: "Handy"\r\npdfPaper: "dots"\r\n---\r\nTesto';
+    const heights = (s: string) => pdfHeights(pdfSizeChoice(readNoteProperties(s).values.pdfSize));
+    const small = updateNoteProperty(source, "pdfSize", "small");
+    const large = updateNoteProperty(small, "pdfSize", "large");
+    expect(heights(small)).toEqual([2, 5, 4, 3, 2]);
+    expect(heights(large)).toEqual([4, 7, 6, 5, 4]);
+    expect(updateNoteProperty(large, "pdfSize", "")).toBe(source);
   });
 });

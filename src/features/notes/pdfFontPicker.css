@@ -63,3 +63,27 @@
   background: #7040d5; color: white;
 }
 .note-properties:has(.pdf-paper) { max-height: 48vh; overflow-y: auto; }
+
+.pdf-size, .pdf-size > div, .pdf-size button {
+  display: flex; align-items: center; gap: 6px;
+}
+.pdf-size {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+  flex-wrap: wrap; font-size: 13px; gap: 12px;
+}
+.pdf-size strong { margin-right: auto; }
+.pdf-size small { color: var(--text-secondary); font-size: 12px; }
+.pdf-size button {
+  justify-content: center; min-height: 36px; padding: 4px 10px;
+  color: var(--text-primary); background: var(--bg-app); border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); font: inherit; font-size: 12px;
+}
+.pdf-size button span { font-size: 16px; }
+.pdf-size button:first-child span { font-size: 12px; }
+.pdf-size button:last-child span { font-size: 20px; }
+.pdf-size button[aria-pressed=true] {
+  border-color: var(--accent); background: var(--bg-selected); font-weight: 700;
+}
+.pdf-size button:enabled:hover { cursor: pointer; border-color: var(--accent); }
+.pdf-size button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pdf-size button:disabled { opacity: .65; }

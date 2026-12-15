@@ -7,7 +7,7 @@ import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
 import { addPaper, alignPaper, snapBlocks } from "./pdfPaper";
-import { pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
+import { pdfSizeChoice, pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
 import fontFaces from "../../fonts/pdfFonts.css?inline";
 
 export const pdfStyles = `
@@ -27,10 +27,10 @@ body { margin: 0; color: #202735; background: white; font: var(--size-0, 4.2mm)/
 .pdf-block > p:has(> img:only-child) { break-inside: avoid; }
 p,ul,ol,li { margin-block: 0; }
 h1,h2,h3,h4,h5,h6 { position: relative; font-weight: 700; line-height: 10mm; break-after: avoid; margin: 0; }
-h1 { font-size: var(--size-1, 9.8mm); top: var(--shift-1, 0px); }
-h2 { font-size: var(--size-2, 8.4mm); top: var(--shift-2, 0px); }
-h3 { font-size: var(--size-3, 7mm); top: var(--shift-3, 0px); }
-h4,h5,h6 { font-size: var(--size-4, 5.6mm); top: var(--shift-4, 0px); }
+h1 { font-size: var(--size-1, 8.4mm); top: var(--shift-1, 0px); }
+h2 { font-size: var(--size-2, 7mm); top: var(--shift-2, 0px); }
+h3 { font-size: var(--size-3, 5.6mm); top: var(--shift-3, 0px); }
+h4,h5,h6 { font-size: var(--size-4, 4.2mm); top: var(--shift-4, 0px); }
 :is(h1,h2,h3,h4,h5,h6):has(+ :not(h1,h2,h3,h4,h5,h6,hr)) { padding-bottom: 5mm; }
 hr { display: none; }
 @media print {
@@ -104,7 +104,7 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
       img.onload=()=>finish();img.onerror=()=>finish(true);
     })));
     await doc.fonts?.ready;
-    alignPaper(doc);
+    alignPaper(doc, pdfSizeChoice(values.pdfSize));
     snapBlocks(doc);
     const finish=()=>cleanup();
     win.addEventListener("afterprint",finish,{once:true});

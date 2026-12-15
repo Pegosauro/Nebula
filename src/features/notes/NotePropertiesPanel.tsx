@@ -5,7 +5,7 @@ import { findVaultEntry, folderOpeningNote } from "../../domain/vault";
 import { readableFileSystemError } from "../../infrastructure/filesystem/filesystemErrors";
 import { useVaultStore } from "../vault/vaultStore";
 import "./pdfFontPicker.css";
-import { pdfPaperSettings, pdfFontChoice, readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
+import { pdfSizeChoice, pdfPaperSettings, pdfFontChoice, readNoteProperties, updateNoteProperty, type PropertyKey } from "../../domain/noteProperties";
 
 function TextProperty({ label, value, disabled, hint, onCommit }: { label: string; value: string; disabled: boolean; hint?: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value), [focused, setFocused] = useState(false);
@@ -55,6 +55,7 @@ function FolderOpeningNoteProperty({ path, readOnly }: { path: string; readOnly:
 export function NotePropertiesPanel({ path, content, readOnly, onChange, onHide }: { path: string; content: string; readOnly: boolean; onChange: (content: string) => void; onHide: () => void }) {
   const { values, unsupported, malformed } = readNoteProperties(content);
   const [error, setError] = useState("");
+  const size = pdfSizeChoice(values.pdfSize);
   const { paper, intensity } = pdfPaperSettings(values);
   const change = (key: PropertyKey, value: string) => {
     try { onChange(updateNoteProperty(content, key, value)); setError(""); }
@@ -80,6 +81,17 @@ export function NotePropertiesPanel({ path, content, readOnly, onChange, onHide 
         </select>
         <small>Solo stampa e PDF</small>
       </label>
+    </div>
+    <div className="pdf-size">
+      <strong>Dimensione PDF</strong>
+      <div role="group" aria-label="Dimensione PDF">
+        {([["small", "Piccolo"], ["", "Standard"], ["large", "Grande"]] as const).map(([id, label]) =>
+          <button key={id} type="button" disabled={disabled("pdfSize")} aria-pressed={id === size}
+            onClick={() => { if (id !== size) change("pdfSize", id); }}>
+            <span aria-hidden="true">A</span>{label}
+          </button>)}
+      </div>
+      <small>Testo {size === "small" ? 2 : size === "large" ? 4 : 3} mm</small>
     </div>
     <div className="pdf-paper">
       <div><strong>Carta PDF</strong><small>Solo stampa e PDF · Passo 5 mm</small></div>

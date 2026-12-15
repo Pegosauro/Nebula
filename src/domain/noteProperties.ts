@@ -1,9 +1,13 @@
 /** A deliberately small, non-destructive editor for optional YAML properties.
  * Unknown keys, comments and the Markdown body remain byte-for-byte intact. */
-export const PROPERTY_KEYS = ["type", "category", "status", "revision", "tags", "pdfFont", "pdfPaper", "pdfIntensity"] as const;
+export const PROPERTY_KEYS = ["type", "category", "status", "revision", "tags", "pdfFont", "pdfSize", "pdfPaper", "pdfIntensity"] as const;
 export function pdfFontChoice(value: string) {
   return value === "MP_Hand" || value === "Handy" ? value : "";
 }
+export function pdfSizeChoice(value: string) {
+  return value === "small" || value === "large" ? value : "";
+}
+
 export function pdfPaperSettings(values: { pdfPaper: string; pdfIntensity: string }) {
   const { pdfPaper, pdfIntensity } = values;
   return {
@@ -92,7 +96,7 @@ function decode(field: Field, key: PropertyKey): string | string[] | undefined {
   return values.every(value => value !== undefined) ? values as string[] : undefined;
 }
 export function readNoteProperties(source: string): { values: Record<PropertyKey, string>; unsupported: PropertyKey[]; malformed: boolean } {
-  const values: Record<PropertyKey, string> = { type: "", category: "", status: "", revision: "", tags: "", pdfFont: "", pdfPaper: "", pdfIntensity: "" };
+  const values: Record<PropertyKey, string> = { type: "", category: "", status: "", revision: "", tags: "", pdfFont: "", pdfSize: "", pdfPaper: "", pdfIntensity: "" };
   const range = frontmatterRange(source);
   const unsupported: PropertyKey[] = [];
   if (range) for (const key of PROPERTY_KEYS) {
