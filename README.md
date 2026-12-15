@@ -20,7 +20,7 @@ Per cambiare l’icona di un **Pulsante di testo**, apri la configurazione con i
 
 I link HTTP e HTTPS su una riga a sé appaiono come schede. In **Scrivi**, usa il tasto destro o **⋯** per cambiare testo, indirizzo, icona e colore. Nel corpo di una frase il link resta sottolineato e il tasto destro permette di modificare testo e indirizzo. Le schede restano normali collegamenti Markdown e salvano l’aspetto nel titolo del link.
 
-In **Proprietà → Font PDF** scegli Predefinito (8,8 pt), MP_Hand (8,4 pt) o Handy (10,5 pt). In stampa usa la scala 100%. La scelta vale per stampa e PDF, anche offline. La nota conserva il nome nel campo YAML `pdfFont`. Predefinito rimuove il campo. I due caratteri manoscritti usano grassetto e corsivo simulati dal browser. Su Chromium aggiornato ogni pagina riporta in alto solo la data di stampa.
+In **Proprietà → Font PDF** scegli Predefinito (8,8 pt), MP_Hand (8,4 pt) o Handy (10,5 pt). In stampa usa la scala 100%. La scelta vale per stampa e PDF, anche offline. La nota conserva il nome nel campo YAML `pdfFont`. Predefinito rimuove il campo. MP_Hand include le varianti Regular, Bold, Italic e Bold Italic. Per Handy il browser simula grassetto e corsivo. Su Chromium aggiornato ogni pagina riporta in alto solo la data di stampa.
 
 Nel **PDF** della nota, i titoli H2 iniziano una nuova pagina, salvo se aprono il documento o seguono un H1 con al massimo righe vuote tra i due. Il **Separatore** manda il contenuto successivo a pagina nuova. La linea del separatore è visibile solo nella nota.
 

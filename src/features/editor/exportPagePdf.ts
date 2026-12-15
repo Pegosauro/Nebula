@@ -77,8 +77,9 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     const font = pdfFontChoice(readNoteProperties(content).values.pdfFont);
     if (font) {
       doc.body.dataset.font = font;
-      const faces = await doc.fonts.load(`16px "${font}"`).catch(() => []);
-      if (!faces.length) throw new Error(`Font ${font} non disponibile. Ricarica Nebula o scegli Predefinito.`);
+      const styles = font === "MP_Hand" ? ["normal", "bold", "italic", "italic bold"] : ["normal"];
+      const faces = await Promise.all(styles.map(style => doc.fonts.load(`${style} 16px "${font}"`).catch(() => [])));
+      if (faces.some(matches => !matches.length)) throw new Error(`Font ${font} non disponibile. Ricarica Nebula o scegli Predefinito.`);
     }
     const article=pagePdfContent(content);doc.body.append(doc.adoptNode(article));
     await Promise.all([...article.querySelectorAll<HTMLElement>("[data-nebula-image]")].map(async placeholder=>{

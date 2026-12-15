@@ -1,6 +1,29 @@
 @font-face {
   font-family: "MP_Hand";
   src: url("./MP_Hand.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MP_Hand";
+  src: url("./MP_Hand-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MP_Hand";
+  src: url("./MP_Hand-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MP_Hand";
+  src: url("./MP_Hand-BoldItalic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 700;
   font-display: swap;
 }
 @font-face {

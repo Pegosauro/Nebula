@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- MP_Hand usa i quattro stili originali anche nei PDF offline. Le note esistenti mantengono la scelta e la dimensione di 8,4 pt.
+
 - Ridotte le dimensioni dei caratteri nel PDF all’80% per il font predefinito e al 70% per MP_Hand e Handy, inclusi titoli e tabelle.
 
 - Proprietà della nota → Font PDF con anteprima, MP_Hand e Handy disponibili offline e sola data in alto nella stampa Chromium.
