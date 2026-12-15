@@ -67,3 +67,16 @@ npm run build
 - [Dettagli e storia delle funzionalità](docs/FEATURE_HISTORY.md)
 - [Cronologia delle release](CHANGELOG.md)
 - [Verifiche](docs/QA_REPORT.md)
+
+## Schizzi nelle note
+
+In **Scrivi**, scegli la penna **Schizzo** accanto a Immagine. Puoi anche digitare `/sketch` all’inizio della riga e confermare, oppure premere Ctrl/⌘ Alt S.
+
+- Disegna subito con la matita. Fermati mezzo secondo prima di rilasciare per regolarizzare una linea, un rettangolo o un’ellisse. **A mano** e **Preciso** cambiano il tratto di tutto il disegno.
+- Trascina per creare forme, frecce e quote. Maiusc vincola la direzione o le proporzioni, Alt ignora gli agganci. Una quota mostra la distanza sul piano del disegno, con griglia da 5 mm. Scrivi nell’etichetta per sostituirla, per esempio con `L − 50`. La stampa si adatta alla pagina e non garantisce la scala reale.
+- Con **Profilo** fai clic sui vertici e chiudi con Invio o sul punto iniziale. Prova **Staffa a L** sul foglio vuoto. Seleziona un profilo chiuso e premi **E** per estruderlo. Regola la profondità da 0 a 150 mm e trascina con **Ruota vista**. **Isometria** ripristina la proiezione fissa. Il 3D serve per illustrare profili semplici, senza operazioni booleane o gestione delle interferenze.
+- **Seleziona** sposta gli elementi e permette di regolare i punti con le maniglie. Usa Canc per rimuovere l’elemento. Ctrl/⌘ Z annulla, Ctrl/⌘ Maiusc Z ripristina.
+- Incolla una foto oppure apri PNG, JPEG o WebP fino a 6 MB. La foto rimane sullo sfondo. **Libreria** inserisce una copia di uno schizzo del Vault. Puoi anche scaricare e reimportare un SVG creato da Nebula.
+- **Fine**, Ctrl/⌘ S o un clic sullo sfondo del dialogo inseriscono il disegno nella nota. Esc annulla il profilo in corso o propone di uscire senza salvare. Doppio clic sullo schizzo in Scrivi per modificarlo. In una pagina bloccata si apre l’anteprima.
+
+Ogni versione usa un nuovo allegato SVG nella cartella `attachments`. La nota mantiene un riferimento Markdown standard. Le modifiche interessano solo l’occorrenza aperta. Conserva i metadati dell’SVG per poterlo modificare. Un allegato può occupare al massimo 20 MB.

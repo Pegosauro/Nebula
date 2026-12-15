@@ -160,6 +160,7 @@ export default function CodeMirrorEditor(props: Props) {
           }
           return false;
         } },
+        { key: "Mod-Alt-s", run: panel("sketch") },
         { key: "Mod-s", run: () => { current.current.onSave(); return true; } },
         { key: "Mod-b", run: format("bold") }, { key: "Mod-i", run: format("italic") }, { key: "Mod-u", run: format("underline") }, { key: "Mod-Shift-x", run: format("strike") },
         { key: "Mod-Shift-h", run: format("highlight") }, { key: "Mod-Shift-c", run: format("inlineCode") },

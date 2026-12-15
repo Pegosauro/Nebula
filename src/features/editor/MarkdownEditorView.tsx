@@ -21,7 +21,8 @@ import type { MarkdownTable } from "./markdownTools";
 import type { InsertCommand } from "./insertCommands";
 import { vaultService } from "../vault/vaultService";
 import { useVaultStore } from "../vault/vaultStore";
-import { resolveImagePath } from "../../infrastructure/filesystem/vaultImages";
+import { sketchEdits } from "./editorImageEditing";
+import { isSketch, resolveImagePath } from "../../infrastructure/filesystem/vaultImages";
 import { useSettingsStore } from "../settings/settingsStore";
 import { NotePropertiesPanel } from "../notes/NotePropertiesPanel";
 import { useDocumentStats } from "./documentStats";
@@ -48,6 +49,7 @@ function statusCopy(status?: string): string {
   if (status === "loading") return "Apertura…";
   return "Salvato automaticamente";
 }
+const SketchEditor = lazy(() => import("../sketch/SketchEditor"));
 export default function MarkdownEditorView() {
   const activeTabId = useWorkspaceStore(state => state.activeTabId);
   const tab = useWorkspaceStore(state => state.tabs.find(item => item.id === activeTabId));
@@ -102,6 +104,13 @@ function DocumentEditor({ path, title, newlyCreated, tabId }: { path: string; ti
   const [editingTable, setEditingTable] = useState<MarkdownTable>();
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
+  const [sketch, setSketch] = useState<{ source?: string; replace?: (reference: string) => boolean; content: string }>();
+  const restoreAfterSketch = useRef(false);
+  useEffect(() => {
+    if (sketch || !restoreAfterSketch.current) return;
+    restoreAfterSketch.current = false;
+    api.current?.focus();
+  }, [sketch]);
   const [viewedImage, setViewedImage] = useState<ImageToView>();
   const [exportingPdf,setExportingPdf] = useState(false);
   const exportPdf = async () => { if (!session || exportingPdf) return; setExportingPdf(true); try { const {exportPagePdf}=await import("./exportPagePdf"); const missing=await exportPagePdf(session.content,path); if(alive.current)setNotice(missing ? `Esportazione preparata: ${missing} immagini non disponibili sono segnalate nel documento. Scegli Salva come PDF nella finestra di stampa.` : "Scegli Salva come PDF nella finestra di stampa."); } catch(e) { if(alive.current)setNotice(e instanceof Error ? e.message : "Esportazione PDF non riuscita."); } finally { if(alive.current)setExportingPdf(false); } };
@@ -127,6 +136,11 @@ function DocumentEditor({ path, title, newlyCreated, tabId }: { path: string; ti
       ?? image.closest<HTMLElement>("[data-nebula-image]")?.dataset.nebulaImage
       ?? image.getAttribute("src");
     if (!reference) return false;
+    const replace = sketchEdits.get(image);
+    if (canEditComments && replace && isSketch(reference)) {
+      setSketch({ source: reference, replace, content: session.content });
+      return true;
+    }
     setViewedImage({ reference, alt: image.alt });
     return true;
   };
@@ -145,6 +159,11 @@ function DocumentEditor({ path, title, newlyCreated, tabId }: { path: string; ti
   const openTable = useCallback((table: MarkdownTable) => { if (!locked) { setEditingTable(table); setPanel("table"); } }, [locked]);
   const openPanel = (next: EditorPanel) => {
     if (locked) return;
+    if (next === "sketch") {
+      if (canEditComments) setSketch({ content: useDocumentStore.getState().sessions[path]!.content });
+      setPanel(null);
+      return;
+    }
     if (next === "search") { setSearch(true); return; }
     if (next === "textButton") setTextButtonMenu(undefined);
     setPanel(next);
@@ -232,6 +251,26 @@ function DocumentEditor({ path, title, newlyCreated, tabId }: { path: string; ti
       }} onComments={() => openComments("new")} /></div>
       {locked && <MarkdownPreview content={session.content} sourcePath={path} comments={comments} readOnly onTaskToggle={session.operationLocked || session.status === "conflict" ? undefined : toggleTask} />}
     </Suspense></div>
+    {sketch && <Suspense fallback={<div role="status">Apertura schizzo…</div>}>
+      <SketchEditor path={path} source={sketch.source} close={() => { restoreAfterSketch.current = true; setSketch(undefined); }}
+        save={async svg => {
+          const check = () => {
+            const current = useDocumentStore.getState().sessions[path];
+            if (!alive.current || !api.current || !current?.loaded || current.operationLocked || current.status === "conflict" || current.content !== sketch.content)
+              throw new Error("Nota modificata o bloccata. Scarica una copia prima di uscire.");
+          };
+          check();
+          const reference = await vaultService.saveSketch(path, svg);
+          check();
+          if (sketch.replace) {
+            if (!sketch.replace(reference)) throw new Error("Riferimento modificato. Scarica una copia prima di uscire.");
+          } else {
+            const editor = api.current!;
+            editor.select(editor.getSelection().to, undefined, false);
+            editor.insert(imageMarkdown(reference, "Schizzo"), true);
+          }
+        }} />
+    </Suspense>}
     {viewedImage && <ImageViewer image={viewedImage} sourcePath={path} onClose={() => setViewedImage(undefined)} />}
     {!locked && ui?.selected && ui.x > 0 && !ui.active.includes("codeBlock") && !panel && !search && !commentDialog && <div className="floating-format-position" style={{ left: Math.max(8, Math.min(ui.x - 110, window.innerWidth - (canEditComments ? 274 : 246))), top: Math.max(8, ui.y - 46) }}><EditorToolbar api={api.current} state={ui} onPanel={openPanel} onCommand={onCommand} focus={focus} onFocus={() => {}} onComment={canEditComments ? () => openComments("new") : undefined} floating /></div>}
     <NoteLinkPreview sourcePath={path} root={area} />

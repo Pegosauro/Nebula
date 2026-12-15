@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Schizzi modificabili nelle note con tratto a mano o preciso, quote, foto, isometria, estrusione e libreria del Vault. Salvataggio SVG e stampa tramite il flusso immagini.
+
 - Con MP_Hand e Handy tutto il testo degli avvisi è arancione e in grassetto in stampa e nei PDF.
 
 - PDF: allineamento alla griglia dopo le tabelle e cornici a matita con icone per citazioni, suggerimenti e avvisi con MP_Hand e Handy.

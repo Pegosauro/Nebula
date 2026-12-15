@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readVaultImage, resolveImagePath, saveVaultImage } from "./vaultImages";
+import { isVaultAttachment, readVaultImage, resolveImagePath, saveVaultImage, saveVaultSketch } from "./vaultImages";
 
 describe("Vault images", () => {
   it("resolves references from nested notes without permitting escape from the Vault", () => {
@@ -28,4 +28,15 @@ describe("Vault images", () => {
     await expect(readVaultImage(root, "foto.svg")).rejects.toThrow("Formato immagine");
     await expect(saveVaultImage(root, "A.md", new File(["<svg>"], "foto.svg", { type: "image/svg+xml" }))).rejects.toThrow("Usa un’immagine");
   });
+});
+
+it("keeps sketch attachments discoverable in nested notes and the image trash",async()=>{
+  const write=vi.fn();
+  const folder={ getFileHandle: async()=>({createWritable:async()=>({write,close:async()=>{}})}) };
+  const root={getDirectoryHandle:async()=>folder} as unknown as FileSystemDirectoryHandle;
+  const url=await saveVaultSketch(root,"Progetto/Nota.md","<svg/>");
+  expect(url).toMatch(/^\.\.\/attachments\/schizzo-[\da-f-]{36}\.svg$/);
+  expect(isVaultAttachment(resolveImagePath("Progetto/Nota.md",url))).toBe(true);
+  expect(write.mock.calls[0][0].type).toBe("image/svg+xml");
+  expect(isVaultAttachment("attachments/foto.svg")).toBe(false);
 });

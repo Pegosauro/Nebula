@@ -49,8 +49,18 @@ const corners = [
   { name: "basso a destra", corner: "se", x: 1, y: 1 },
 ] as const;
 
+// Resolve the exact occurrence, even when a note embeds the same file twice.
+export const sketchEdits = new WeakMap<HTMLImageElement, (reference: string) => boolean>();
+
 export function bindImageEditing(view: EditorView, wrapper: HTMLElement, image: HTMLImageElement) {
   const target = () => wrapper.isConnected ? imageAtEdge(view.state, view.posAtDOM(wrapper), 1) : undefined;
+  sketchEdits.set(image, reference => {
+    const active = target();
+    if (!active || view.state.readOnly || active.reference !== wrapper.dataset.imageReference) return false;
+    view.dispatch({ changes: { from: active.url.from, to: active.url.to, insert: reference },
+      annotations: [removedImage.of(active.reference), isolateHistory.of("full")], userEvent: "input.image.sketch" });
+    return true;
+  });
   const maxWidth = () => Math.min(9999, Math.max(48, view.contentDOM.clientWidth || 9999));
   const limit = (width: number) => Math.round(Math.max(48, Math.min(maxWidth(), width)));
   const resize = (width: number) => {

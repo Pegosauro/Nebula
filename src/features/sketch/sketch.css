@@ -1,0 +1,52 @@
+.sketch {
+  width:min(1060px,96vw); max-width:none; max-height:96dvh; padding:0;
+  background:var(--bg-panel); color:var(--text-primary); border:1px solid var(--border-strong);
+  border-radius:14px; box-shadow:var(--shadow-float); font:14px system-ui,sans-serif;
+}
+.sketch::backdrop {background:color-mix(in srgb,var(--scrim) 65%,transparent)}
+.sketch.expanded {width:99vw;max-height:99dvh}
+.sketch fieldset {border:0; margin:0;padding:0;min-width:0}
+.sk-row,.sk-tools,.sketch button,.sk-body,.sk-options label {display:flex;align-items:center;gap:5px}
+.sk-row {padding:9px 14px;flex-wrap:wrap}
+.sk-row span {flex:1}
+.sk-row i {height:21px;border-left:1px solid var(--border);margin:0 6px}
+.sketch button {
+  justify-content:center;min-width:34px;height:34px;padding:0 8px;cursor:pointer;
+  background:transparent;color:var(--text-secondary);border:0;border-radius:7px;font-weight:550;
+}
+.sketch button:disabled {opacity:.4;cursor:not-allowed}
+.sketch button:enabled:hover {background:var(--bg-hover);color:var(--text-primary)}
+.sketch button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-hover);box-shadow:inset 0 0 0 1px var(--accent)}
+.sketch button.sk-done {background:var(--accent);color:white;padding:0 14px}
+.sketch button.sk-done:hover {background:var(--accent-hover);color:white}
+.sketch button svg {width:18px;height:18px}
+.sk-body {background:var(--bg-app);border-block:1px solid var(--border);padding:10px;gap:10px}
+.sk-paper {flex:1;min-width:0;height:min(60vh,520px);background:white;touch-action:none;cursor:crosshair;border-radius:8px;user-select:none}
+.sketch.expanded .sk-paper {height:calc(98dvh - 175px)}
+.sk-tools {flex-direction:column;gap:2px;max-height:60dvh;overflow-y:auto;padding:5px;border-radius:9px;background:var(--bg-panel);border:1px solid var(--border)}
+.sk-tools button {flex:none}
+.sk-select {cursor:default}
+.sk-select [data-item] {cursor:move}
+.sk-select [data-handle] {cursor:crosshair}
+.sk-rotate {cursor:grab}
+.sk-rotate:active {cursor:grabbing}
+.sk-erase {cursor:cell}
+.sk-paper [data-item] path {pointer-events:visiblePainted}
+.sk-paper [data-item] path[fill=none] {pointer-events:stroke}
+.sk-options b {width:17px;height:17px;border-radius:50%;border:1px solid #ffffff55}
+.sk-options input:not([hidden]) {background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border-strong);padding:6px;border-radius:6px;width:160px}
+.sk-options input[type=number]:not([hidden]) {width:74px}
+.sk-status {padding:0 20px 11px;color:var(--text-secondary);font-size:13px;user-select:text}
+.sk-status[role=alert] {color:var(--danger)}
+@media (max-width:760px) {
+  .sk-row {padding:5px;gap:2px}
+  .sk-body {gap:4px;padding:4px}
+  .sk-tools,.sk-paper {max-height:48dvh}
+  .sketch button {height:40px;min-width:40px}
+}
+
+.sk-library {background:var(--bg-app);margin-bottom:8px;justify-content:center}
+.sk-library button:has(img) {height:60px;background:white;border:1px solid var(--border)}
+.sk-library img {width:86px;height:54px;object-fit:contain}
+.sk-library button:has(img):hover {border-color:var(--accent);background:white}
+.sketch button {user-select:none}

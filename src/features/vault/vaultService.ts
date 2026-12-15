@@ -1,6 +1,6 @@
 import { openTreeNoteTrashFile } from "../../infrastructure/filesystem/treeNoteTrashFile";
 import { openTaskFile } from "../tasks/taskFile";
-import { isVaultAttachment, readVaultImage, saveVaultImage } from "../../infrastructure/filesystem/vaultImages";
+import { listVaultSketches, isVaultAttachment, readVaultImage, saveVaultImage, saveVaultSketch } from "../../infrastructure/filesystem/vaultImages";
 import { imageTrashDirectory, restoreTrashedImage, trashImageIfUnused } from "../../infrastructure/filesystem/imageTrash";
 import type { RecentVault, VaultEntry, VaultPermission, VaultScanProgress, VaultSnapshot } from "../../domain/vault";
 import { BrowserVaultAdapter } from "../../infrastructure/filesystem/browserVaultAdapter";
@@ -272,6 +272,13 @@ export class VaultService {
         return readVaultImage(handle, path);
       }
     }
+  }
+
+  listSketches() { return listVaultSketches(this.requireHandle()); }
+
+  saveSketch(sourcePath: string, svg: string) {
+    const handle = this.requireHandle();
+    return this.write(handle, () => saveVaultSketch(handle, sourcePath, svg));
   }
 
   saveImage(sourcePath: string, file: File): Promise<string> {

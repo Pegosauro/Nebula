@@ -16,6 +16,7 @@ export const insertCommands: InsertCommand[] = [
   { id: "ordered", label: "Elenco numerato", group: "Elenchi", keywords: "lista numeri", format: "ordered", syntax: "1. Elemento" },
   { id: "task", label: "Checklist", group: "Elenchi", keywords: "attività casella spunta task", format: "task", syntax: "- [ ] Da fare\n- [x] Completato" },
   { id: "link", label: "Collegamento", group: "Collegamenti e media", keywords: "link nota pagina url", panel: "link", syntax: "[[Nota]] oppure [Sito](https://…)", shortcut: "Ctrl/⌘ K" },
+  { id: "sketch", label: "Schizzo", group: "Collegamenti e media", keywords: "sketch disegno isometria 3d", panel: "sketch", syntax: "/sketch", shortcut: "Ctrl/⌘ Alt S" },
   { id: "image", label: "Immagine", group: "Collegamenti e media", keywords: "foto immagine allegato", panel: "image", syntax: "![Descrizione](attachments/foto.png)" },
   { id: "table", label: "Tabella", group: "Blocchi", keywords: "griglia celle excel", text: starterTable, syntax: starterTable },
   { id: "quote", label: "Citazione", group: "Blocchi", keywords: "quote", format: "quote", syntax: "> Citazione" },

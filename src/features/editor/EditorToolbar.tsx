@@ -1,4 +1,4 @@
-import { Bold, Italic, Underline, Strikethrough, Highlighter, Code2, List, ListOrdered, ListTodo, Quote, Lightbulb, TriangleAlert, Minus, Image, Link2, Plus, Search, Undo2, Redo2, Maximize2, Minimize2, Table2, MessageSquarePlus } from "lucide-react";
+import { PenTool, Bold, Italic, Underline, Strikethrough, Highlighter, Code2, List, ListOrdered, ListTodo, Quote, Lightbulb, TriangleAlert, Minus, Image, Link2, Plus, Search, Undo2, Redo2, Maximize2, Minimize2, Table2, MessageSquarePlus } from "lucide-react";
 import type { ReactNode } from "react";
 import type { EditorApi, EditorPanel, EditorUiState } from "./editorCommands";
 import type { FormatAction } from "./markdownTools";
@@ -72,6 +72,7 @@ export function EditorToolbar({ api, state, onPanel, onCommand, focus, onFocus, 
       <button type="button" title="Inserisci tabella" aria-label="Tabella" onClick={() => onCommand(table)}><Table2 size={17} /></button>
       <button type="button" className="editor-toolbar-direct" title="Inserisci separatore" aria-label="Separatore" onClick={() => onCommand(divider)}><Minus size={19} aria-hidden="true" /></button>
       <button type="button" className="editor-toolbar-direct" title="Inserisci immagine" aria-label="Immagine" onClick={() => onPanel("image")}><Image size={18} aria-hidden="true" /></button>
+      <button type="button" className="editor-toolbar-direct" title="Schizzo (Ctrl/⌘ Alt S)" aria-label="Schizzo" onClick={() => onPanel("sketch")}><PenTool size={18} /></button>
       <CalendarTool api={api} />
       <button type="button" className="insert-trigger" onClick={() => onPanel("insert")} title="Inserisci elemento (Ctrl/⌘ Shift P)"><Plus size={17} /><span>Inserisci</span></button>
       <div className="editor-tools-group editor-tools-tail">

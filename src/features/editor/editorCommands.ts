@@ -13,7 +13,7 @@ import { convertQuotedBlock, quoteBlockAt, wrapQuotedLines } from "./quoteBlockE
 import { formatEdit } from "./markdownFormatting";
 import { findHighlights } from "../../domain/markdownHighlight";
 
-export type EditorPanel = "insert" | "link" | "image" | "table" | "help" | "search" | "textButton" | "externalLink";
+export type EditorPanel = "sketch" | "insert" | "link" | "image" | "table" | "help" | "search" | "textButton" | "externalLink";
 export interface EditorUiState { from: number; to: number; line: number; column: number; selected: string; canUndo: boolean; canRedo: boolean; active: string[]; x: number; y: number }
 export interface EditorApi {
   format(action: FormatAction, toggle?: boolean): void;
