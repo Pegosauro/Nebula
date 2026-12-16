@@ -81,3 +81,9 @@ In **Scrivi**, scegli la penna **Schizzo** accanto a Immagine. Puoi anche digita
 - **Fine**, Ctrl/⌘ S o un clic sullo sfondo del dialogo inseriscono il disegno nella nota. Esc annulla il profilo in corso o propone di uscire senza salvare. Doppio clic sullo schizzo in Scrivi per modificarlo. In una pagina bloccata si apre l’anteprima.
 
 Ogni versione usa un nuovo allegato SVG nella cartella `attachments`. La nota mantiene un riferimento Markdown standard. Le modifiche interessano solo l’occorrenza aperta. Conserva i metadati dell’SVG per poterlo modificare. Un allegato può occupare al massimo 20 MB.
+
+### Schizzi guidati e operazioni 3D
+
+Un nuovo schizzo nasce in 2D senza piano. **Matita guidata** mostra segmenti dritti già durante il trascinamento; ripartendo dall’ultimo estremo si possono concatenare e chiudere. In **Seleziona**, trascina la maniglia centrale di una linea per curvarla senza muoverne gli estremi. La matita libera resta disponibile.
+
+Aprendo **Modello** o usando **Estrudi** per la prima volta, scegli sul cubo **Superiore**, **Frontale** o **Destro**. Il profilo chiuso può estrudere davanti, dietro, su due lati con quote distinte o simmetricamente. Dopo il primo volume, **Matita guidata** permette di scegliere una faccia esterna; il foglio si orienta frontalmente. Usa **Estrudi** per aggiungere un volume o **Taglia** per asportare dal solo corpo che ospita la faccia, con profondità o passante. L’albero raccoglie profili, estrusioni e tagli; **Modifica profilo** mostra le maniglie dello schizzo selezionato. Se il corpo ha lavorazioni collegate, rimuovi prima queste ultime. Gli schizzi SVG legacy continuano a essere leggibili.

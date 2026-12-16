@@ -4,15 +4,40 @@ import {closed,vertices,type Drawing,type Point,type Shape} from "./geometry";
 import {axes,camera,type Frame} from "./space";
 
 const cache=new WeakMap<Shape,Brush>();
+function extent(s:Shape):[number,number]{
+  const d=4*(s.depth??0);
+  if(!s.direction)return s.frame&&!s.cut?[0,d]:[-d,0]; // Legacy SVGs.
+  if(s.direction==="backward")return [-d,0];
+  if(s.direction==="symmetric")return [-d/2,d/2];
+  return [s.direction==="both"?-4*(s.reverse??s.depth??0):0,d];
+}
+export function faceSupport(s:Shape,f:Frame){
+  const n=axes(f).n,{o,u,v,n:axis}=axes(s.frame);
+  const [a,b]=extent(s);
+  return Math.max(...vertices(s).map(([x,y])=>o.dot(n)+u.dot(n)*(x-450)+v.dot(n)*(y-240)))+
+    Math.max(axis.dot(n)*a,axis.dot(n)*b);
+}
+export function resolveShapes(shapes:Shape[]){
+  const resolved=new Map<string,Shape>();
+  return shapes.map(s=>{
+    const f=s.frame,parent=s.parent&&resolved.get(s.parent);
+    if(f&&parent&&s.support!==undefined){
+      const offset=faceSupport(parent,f)-s.support;
+      const o=axes(f).o.addScaledVector(axes(f).n,offset).toArray();
+      if(Math.abs(offset)>1e-8)s={...s,frame:{...f,o}};
+    }
+    if(s.id)resolved.set(s.id,s);
+    return s;
+  });
+}
 function mesh(s:Shape){
   const cached=cache.get(s);if(cached)return cached;
   const path=new Contour();
   vertices(s).forEach(([x,y],i)=>i?path.lineTo(x-450,y-240):path.moveTo(x-450,y-240));
   const {o,u,v,n}=axes(s.frame);
-  const outward=s.frame&&!s.cut;
-  const depth=4*s.depth!;
-  const geo=new ExtrudeGeometry(path,{depth:depth+(s.cut?.2:0),bevelEnabled:false});
-  if(!outward)geo.translate(0,0,-depth-(s.cut?.1:0));
+  const [low,high]=extent(s);
+  const geo=new ExtrudeGeometry(path,{depth:high-low+(s.cut?.4:0),bevelEnabled:false});
+  geo.translate(0,0,low-(s.cut?.2:0));
   geo.applyMatrix4(new Matrix4().makeBasis(u,v,n).setPosition(o));
   const brush=new Brush(geo);cache.set(s,brush);return brush;
 }
@@ -20,13 +45,16 @@ function mesh(s:Shape){
 type Face={a:V;b:V;c:V;n:V;index:number;color:string};
 const evaluator=new Evaluator();
 evaluator.useGroups=false;
-export function build(shapes:Shape[]){
+export function build(source:Shape[]){
+  const shapes=resolveShapes(source);
   const faces:Face[]=[];
   shapes.forEach((s,index)=>{
     if(!closed(s)||!s.depth||s.cut)return;
     let solid=mesh(s);
-    for(const cut of shapes.slice(index+1))if(cut.cut&&cut.depth&&closed(cut))
-      solid=evaluator.evaluate(solid,mesh(cut),SUBTRACTION);
+    for(const cut of shapes.slice(index+1))if(cut.cut&&cut.depth&&closed(cut)&&(!cut.parent||cut.parent===s.id)){
+      const cutter=cut.through?{...cut,direction:"backward" as const,depth:Math.max(cut.depth,Math.abs(faceSupport(s,cut.frame!)+faceSupport(s,{...cut.frame!,v:cut.frame!.v.map(n=>-n)}))/4+1)}:cut;
+      solid=evaluator.evaluate(solid,mesh(cutter),SUBTRACTION);
+    }
     const geo=solid.geometry,pos=geo.getAttribute("position");
     const vertex=(i:number)=>new V().fromBufferAttribute(pos,geo.index?geo.index.getX(i):i);
     for(let i=0;i<(geo.index?.count??pos.count);i+=3){
@@ -93,7 +121,7 @@ export function renderModel(d:Drawing,faces:Face[],scale=1){
     const n=f.n,u=Math.abs(n.y)>.99?new V(1,0,0):new V(0,1,0).cross(n).normalize();
     const v=n.clone().cross(u).normalize();
     const frame:Frame={o:n.clone().multiplyScalar(n.dot(f.a)).toArray(),u:u.toArray(),v:v.toArray()};
-    return {frame,index:f.index,yaw:Math.atan2(n.x,n.z)*180/Math.PI,pitch:-Math.asin(Math.max(-1,Math.min(1,n.y)))*180/Math.PI};
+    return {frame,index:f.index,polygon:[f.a,f.b,f.c].map(view),yaw:Math.atan2(n.x,n.z)*180/Math.PI,pitch:-Math.asin(Math.max(-1,Math.min(1,n.y)))*180/Math.PI};
   }
   return {url:canvas.toDataURL(),pick,x:x0,y:y0,width:w,height:h};
 }

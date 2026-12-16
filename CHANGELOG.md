@@ -2,6 +2,10 @@
 
 ## In sviluppo
 
+- Matita guidata, scelta del piano sul cubo, albero modificabile ed estrusioni a più versi.
+- Schizzi su faccia e tagli limitati al corpo selezionato, anche passanti.
+
+
 - Matita con riconoscimento di profili e correzione degli angoli dopo 400 ms. Piani di lavoro, estrusioni, forature e navigazione del modello 3D.
 
 - Schizzi modificabili nelle note con tratto a mano o preciso, quote, foto, isometria, estrusione e libreria del Vault. Salvataggio SVG e stampa tramite il flusso immagini.

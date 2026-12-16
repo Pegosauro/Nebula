@@ -2,7 +2,7 @@ import {planeProjection, validFrame,type Frame} from "./space";
 export type Point = [number, number];
 export const kinds = ["chain","pen","line","arrow","rect","ellipse","poly","text","dim"] as const;
 export type Kind = typeof kinds[number];
-export type Shape = { kind: Kind; points: Point[]; color: string; label?: string; frame?:Frame; cut?:boolean; depth?: number };
+export type Shape = { kind: Kind; points: Point[]; color: string; label?: string; frame?:Frame; cut?:boolean; depth?: number; reverse?: number; direction?: "forward"|"backward"|"both"|"symmetric"; through?:boolean; id?:string; parent?:string; support?:number; curve?:Point };
 export type Drawing = { frame?:Frame; mode: "2D" | "Isometria" | "3D"; hand: boolean; yaw: number; pitch: number; shapes: Shape[]; photo?: string };
 export const initial: Drawing = { mode: "2D", hand: true, yaw: 45, pitch: 35.264, shapes: [] };
 export const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
@@ -53,6 +53,13 @@ export function readDrawing(xml: string): Drawing {
     !Array.isArray(d.shapes) || d.shapes.length>2000 || !d.shapes.every(s=>s && validFrame(s.frame) && (s.cut===undefined||typeof s.cut==="boolean") && kinds.includes(s.kind) &&
       typeof s.color==="string" && /^#[\da-f]{6}$/i.test(s.color) &&
       (s.label===undefined || typeof s.label==="string" && s.label.length<=180) &&
+      (s.id===undefined || typeof s.id==="string" && /^[\w-]{1,100}$/.test(s.id)) &&
+      (s.parent===undefined || typeof s.parent==="string" && /^[\w-]{1,100}$/.test(s.parent)) &&
+      (s.support===undefined || Number.isFinite(s.support)&&Math.abs(s.support)<1e6) &&
+      (s.curve===undefined || s.kind==="line"&&validPoint(s.curve)) &&
+      (s.direction===undefined || ["forward","backward","both","symmetric"].includes(s.direction)) &&
+      (s.reverse===undefined || Number.isFinite(s.reverse)&&s.reverse>=0&&s.reverse<=150) &&
+      (s.through===undefined || typeof s.through==="boolean") &&
       (s.depth===undefined || Number.isFinite(s.depth)&&s.depth>=0&&s.depth<=150) &&
       Array.isArray(s.points)&&s.points.length>=(s.kind==="text"?1:s.kind==="poly"?3:2) && s.points.length<=12000 && s.points.every(validPoint)))
     throw Error("Dati dello schizzo non validi.");
