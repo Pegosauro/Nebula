@@ -1,4 +1,4 @@
-import { drawPencilFrames, drawPencilTables } from "./pdfPencil";
+import { drawPencilCheckboxes, drawPencilFrames, drawPencilTables } from "./pdfPencil";
 import { pdfSizeChoice, pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
 import { addPaper, pdfHeights, snapBlocks } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -122,5 +122,18 @@ describe("PDF grid and callouts", () => {
     expect(frames).toHaveLength(font ? 3 : 0);
     expect(new Set(frames.map(frame => frame.querySelector(".pdf-symbol")!.getAttribute("d"))).size).toBe(font ? 3 : 0);
     expect(doc.body.textContent).toBe("quotetipwarning");
+  });
+});
+
+describe("PDF pencil checkboxes", () => {
+  it.each(["MP_Hand", "Handy", ""])("preserves task state with %s", font => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.dataset.font = font;
+    doc.body.append(doc.adoptNode(pagePdfContent("- [ ] Prima\n- [x] Seconda")));
+    drawPencilCheckboxes(doc);
+    expect(doc.querySelectorAll('input[type="checkbox"]')).toHaveLength(font ? 0 : 2);
+    const boxes = Array.from(doc.querySelectorAll(".pdf-checkbox"));
+    expect(boxes.map(box => !!box.querySelector(".pdf-tick"))).toEqual(font ? [false, true] : []);
+    expect(doc.body.textContent).toContain("Seconda");
   });
 });

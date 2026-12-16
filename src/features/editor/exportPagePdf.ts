@@ -6,7 +6,7 @@ import highlightStyles from "../../styles/highlight-colors.css?inline";
 import quoteBlockStyles from "../../styles/quote-blocks.css?inline";
 import { applyImageWidth } from "../../domain/imageWidth";
 
-import { drawPencilFrames, drawPencilTables } from "./pdfPencil";
+import { drawPencilCheckboxes, drawPencilFrames, drawPencilTables } from "./pdfPencil";
 import { addPaper, alignPaper, snapBlocks } from "./pdfPaper";
 import { pdfSizeChoice, pdfPaperSettings, pdfFontChoice, readNoteProperties } from "../../domain/noteProperties";
 import fontFaces from "../../fonts/pdfFonts.css?inline";
@@ -46,6 +46,11 @@ body:is([data-font="MP_Hand"],[data-font="Handy"]) table { border-collapse: sepa
 body:is([data-font="MP_Hand"],[data-font="Handy"]) :is(th,td) { position: relative; border: 0; padding-block: 2.5mm; }
 .pdf-pencil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; fill: none; stroke: #394150; stroke-opacity: .32; stroke-width: .13; stroke-linecap: round; stroke-linejoin: round; }
 input[type=checkbox] { accent-color: #5d478f; } .image-error { color: #a32e2e; } video,audio { display: none; }
+body:is([data-font="MP_Hand"],[data-font="Handy"]) ul > li.nebula-task-item::marker { content: ""; }
+.pdf-checkbox { display: inline-block; position: relative; width: clamp(2.5mm, 1em, 3.6mm); height: 0; margin-inline: .3mm 1mm; }
+body[data-font="Handy"] .pdf-checkbox { width: clamp(2.5mm, .733em, 3.6mm); }
+.pdf-checkbox svg { position: absolute; bottom: 0; left: 0; width: 100%; aspect-ratio: 1; overflow: visible; fill: none; stroke: #394150; stroke-width: .24; stroke-opacity: .36; stroke-linecap: round; stroke-linejoin: round; }
+.pdf-checkbox .pdf-tick { stroke: #5d478f; stroke-width: .62; stroke-opacity: 1; }
 body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 ${highlightStyles}
 ${quoteBlockStyles}
@@ -122,6 +127,7 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     })));
     await doc.fonts?.ready;
     alignPaper(doc, pdfSizeChoice(values.pdfSize));
+    drawPencilCheckboxes(doc);
     snapBlocks(doc);
     drawPencilTables(doc);
     drawPencilFrames(doc);

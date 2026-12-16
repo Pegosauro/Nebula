@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- In stampa e nei PDF con MP_Hand e Handy le caselle delle attività e i segni di spunta sono disegnati a matita.
+
 - Matita guidata, scelta del piano sul cubo, albero modificabile ed estrusioni a più versi.
 - Schizzi su faccia e tagli limitati al corpo selezionato, anche passanti.
 

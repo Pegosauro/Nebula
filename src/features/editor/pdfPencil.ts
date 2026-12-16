@@ -110,3 +110,37 @@ export function drawPencilFrames(doc: Document) {
     block.append(frame);
   });
 }
+
+// Replace controls only in the isolated print document, before measuring lists.
+export function drawPencilCheckboxes(doc: Document) {
+  const font = doc.body.dataset.font;
+  if (font !== "Handy" && font !== "MP_Hand") return;
+  const ns = "http://www.w3.org/2000/svg";
+  let seed = 750;
+  for (const input of doc.querySelectorAll<HTMLInputElement>('.pdf-content input[type="checkbox"]')) {
+    const box = doc.createElement("span");
+    box.className = "pdf-checkbox";
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", input.checked ? "Completata" : "Da completare");
+    const svg = doc.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 6 6");
+    svg.setAttribute("aria-hidden", "true");
+    const strokes = [
+      ...edge(0, 0, 6, false, ++seed), ...edge(0, 6, 6, false, ++seed),
+      ...edge(0, 0, 6, true, ++seed), ...edge(6, 0, 6, true, ++seed)
+    ];
+    for (const pass of strokes) {
+      const path = doc.createElementNS(ns, "path");
+      path.setAttribute("d", pass);
+      svg.append(path);
+    }
+    if (input.checked) {
+      const tick = doc.createElementNS(ns, "path");
+      tick.setAttribute("class", "pdf-tick");
+      tick.setAttribute("d", "M1 2.8 Q1.8 3.5 2.5 4.7 Q4.2 1.8 6.7 -.35 M1.1 2.7 L2.45 4.5 Q4.6 1.2 6.55 -.4");
+      svg.append(tick);
+    }
+    box.append(svg);
+    input.replaceWith(box);
+  }
+}
