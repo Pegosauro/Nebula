@@ -35,6 +35,26 @@ for (const width of [1280,1920]) test("Schizzo modificabile nel Vault "+width,as
   await button("Rettangolo").click();
   await page.mouse.move(px-105,py-70);await page.mouse.down();
   await page.mouse.move(px+105,py+70,{steps:5});await page.mouse.up();
+  await expect(svg.locator("rect[data-handle]")).toHaveCount(4);
+  await expect(svg.locator("circle[data-bend]")).toHaveCount(4);
+  const mid=(await svg.locator('[data-bend="3"]').boundingBox())!;
+  const mx=mid.x+mid.width/2,my=mid.y+mid.height/2;
+  await page.mouse.move(mx,my);await page.mouse.down();
+  await page.mouse.move(mx-35,my,{steps:4});await page.mouse.up();
+  expect((await svg.locator('[data-bend="3"]').boundingBox())!.x).toBeLessThan(mid.x-30);
+  await page.keyboard.press("Control+z");
+  const boxDrag=async(a:number,b:number,c:number,d:number)=>{
+    await page.mouse.move(a,b);await page.mouse.down();
+    await page.mouse.move(c,d,{steps:3});await page.mouse.up();
+  };
+  await boxDrag(mx-30,my-120,mx+25,my+120);
+  await expect(svg.locator("[data-group]")).toHaveCount(1);
+  await boxDrag(mx-30,my-20,mx+25,my+20);
+  await expect(svg.locator("[data-group]")).toHaveCount(0);
+  await boxDrag(mx+310,my-15,mx-30,my+15);
+  await expect(svg.locator("[data-group]")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(px,py);
   await button("Estrudi").click();
   await button("Superiore").click();
   await expect(dialog.getByLabel("Profondità")).toHaveValue("50");
@@ -45,6 +65,9 @@ for (const width of [1280,1920]) test("Schizzo modificabile nel Vault "+width,as
   await button("Matita guidata").click();
   await expect(dialog.getByText(/Su quale faccia vuoi disegnare/)).toBeVisible();
   // For the top plane, the camera sees the cap above the canvas center.
+  await page.mouse.move(...await point(450,192));
+  await expect(svg.locator("image[data-ui]")).toBeVisible();
+  await page.screenshot({path:info.outputPath("surface.png")});
   await page.mouse.click(...await point(450,192));
   await expect(dialog.getByText(/Faccia attiva/)).toBeVisible();
   await button("Ellisse").click();

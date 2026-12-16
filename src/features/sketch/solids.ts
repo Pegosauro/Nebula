@@ -108,12 +108,37 @@ export function renderModel(d:Drawing,faces:Face[],scale=1){
       const other=faces[ids[j]];
       if(!other||other.index!==f.index||other.n.dot(f.n)<.95||Math.abs(z[k]-z[j])>10){edge=true;break;}
     }
-    const hatch=d.hand&&((k%width+Math.floor(k/width))%(9*scale)<scale);
-    const strength=edge?1:.24+.12*f.n.y+.09*f.n.x+(hatch?.14:0);
+    const strength=edge?1:.24+.12*f.n.y+.09*f.n.x;
     for(let i=0;i<3;i++)image.data[4*k+i]=255-(255-rgb[id][i])*strength;
     image.data[4*k+3]=255;
   }
   ctx.putImageData(image,0,0);
+  // The depth buffer already excludes hidden surfaces and holes. Flood the
+  // connected visible portion on this plane, never the triangle outline.
+  let previous: {mask:Uint8Array;url:string}|undefined;
+  function highlight([x,y]:Point){
+    if(x<x0||x>=x0+w||y<y0||y>=y0+h)return;
+    const seed=Math.floor((y-y0)*scale)*width+Math.floor((x-x0)*scale);
+    if(previous?.mask[seed])return previous.url;
+    const face=faces[ids[seed]];
+    if(!face)return;
+    const same=faces.map(f=>f.index===face.index&&f.n.dot(face.n)>.999999&&Math.abs(f.a.dot(face.n)-face.a.dot(face.n))<.001);
+    const mask=new Uint8Array(ids.length),queue=new Int32Array(ids.length);
+    let tail=1;queue[0]=seed;mask[seed]=1;
+    const layer=document.createElement("canvas");layer.width=width;layer.height=height;
+    const brush=layer.getContext("2d")!,pixels=brush.createImageData(width,height);
+    for(let i=0;i<tail;i++){
+      const k=queue[i];let border=false;
+      for(const j of [k-1,k+1,k-width,k+width]){
+        if(!same[ids[j]]){border=true;continue;}
+        if(!mask[j]){mask[j]=1;queue[tail++]=j;}
+      }
+      pixels.data.set(border?[38,106,177,255]:[75,213,201,125],4*k);
+    }
+    brush.putImageData(pixels,0,0);
+    previous={mask,url:layer.toDataURL()};
+    return previous.url;
+  }
   function pick([x,y]:Point){
     if(x<x0||x>=x0+w||y<y0||y>=y0+h)return;
     const f=faces[ids[Math.floor((y-y0)*scale)*width+Math.floor((x-x0)*scale)]];
@@ -121,7 +146,7 @@ export function renderModel(d:Drawing,faces:Face[],scale=1){
     const n=f.n,u=Math.abs(n.y)>.99?new V(1,0,0):new V(0,1,0).cross(n).normalize();
     const v=n.clone().cross(u).normalize();
     const frame:Frame={o:n.clone().multiplyScalar(n.dot(f.a)).toArray(),u:u.toArray(),v:v.toArray()};
-    return {frame,index:f.index,polygon:[f.a,f.b,f.c].map(view),yaw:Math.atan2(n.x,n.z)*180/Math.PI,pitch:-Math.asin(Math.max(-1,Math.min(1,n.y)))*180/Math.PI};
+    return {frame,index:f.index,yaw:Math.atan2(n.x,n.z)*180/Math.PI,pitch:-Math.asin(Math.max(-1,Math.min(1,n.y)))*180/Math.PI};
   }
-  return {url:canvas.toDataURL(),pick,x:x0,y:y0,width:w,height:h};
+  return {url:canvas.toDataURL(),pick,highlight,x:x0,y:y0,width:w,height:h};
 }

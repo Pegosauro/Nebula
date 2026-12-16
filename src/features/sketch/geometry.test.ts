@@ -72,3 +72,21 @@ it("a linked pass-through cut affects only the selected body and follows depth c
   expect(Math.max(...changed.filter(f=>f.index===1).flatMap(f=>[f.a.z,f.b.z,f.c.z]))).toBeCloseTo(72);
   expect(changed.filter(f=>f.index===0)).toEqual(original.filter(f=>f.index===0));
 });
+
+import {bend,edges,insideBox,moveSides,omitSides} from "./edges";
+import {vertices} from "./geometry";
+
+it("keeps the closing curve through SVG metadata, translation and extrusion",()=>{
+  const shape=bend({...pen,kind:"rect",points:[[0,0],[100,80]],depth:20},3,[-20,40]);
+  const copy=readDrawing(encode({...initial,shapes:[shape]})).shapes[0];
+  expect(vertices(copy)).toContainEqual([-20,40]);
+  expect(edges(moveSides(copy,[3],[10,10]))[3].center).toEqual([-10,50]);
+  expect(build([copy]).length).toBeGreaterThan(12);
+  expect(omitSides(copy,[0])[0].kind).toBe("chain");
+});
+it("distinguishes a window from a crossing, including a curve outside its chord",()=>{
+  const side=edges(bend({...pen,kind:"line",points:[[0,0],[100,0]]},0,[50,40]))[0];
+  expect(insideBox(side.points,[0,-1],[100,30])).toBe(false);
+  expect(insideBox(side.points,[52,39],[48,41])).toBe(true);
+  expect(insideBox(side.points,[52,0],[48,5])).toBe(false);
+});

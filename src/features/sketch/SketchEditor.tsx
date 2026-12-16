@@ -1,3 +1,4 @@
+import {bend,edges,insideBox,moveSides,nodes,omitSides} from "./edges";
 import { guide } from "./smart";
 import { planes, axes, camera } from "./space";
 import { build, faceSupport, renderModel, resolveShapes } from "./solids";
@@ -20,7 +21,7 @@ const tools=[
 ] as const;
 type Tool=typeof tools[number][0];
 type Props={path:string;source?:string;close:()=>void;save:(svg:string)=>Promise<void>};
-type Drag={orbit?:boolean;raw?:Drawing;fixed?:Shape;anchor?:Point;base:Drawing;start:Point;screen:Point;index:number;last:Drawing;handle?:number;pointer:number};
+type Drag={box?:boolean;group?:boolean;side?:number;orbit?:boolean;raw?:Drawing;fixed?:Shape;anchor?:Point;base:Drawing;start:Point;screen:Point;index:number;last:Drawing;handle?:number;pointer:number};
 const colors=["#264672","#7657d6","#147866","#c24142","#202633"];
 const errorText=(e:unknown)=>e instanceof Error?e.message:"Operazione non riuscita.";
 const offset=(s:Shape,dx:number,dy:number):Shape=>({...s,curve:s.curve?[s.curve[0]+dx,s.curve[1]+dy]:undefined,points:s.points.map(([x,y])=>[x+dx,y+dy])});
@@ -41,7 +42,18 @@ export default function SketchEditor({path,source,close,save}:Props){
   const current=d.shapes[selected],{project,inverse}=projection(d);
   const [choosePlane,pickPlane]=useState<"model"|"extrude"|null>(null);
   const [faceMode,chooseFace]=useState(false);
-  const [hoverFace,markFace]=useState<Point[]>();
+  const [hoverFace,markFace]=useState<string>();
+  const [windowBox,box]=useState<[Point,Point]>();
+  const [group,groupTo]=useState<Map<number,number[]>>(new Map());
+  const count=Array.from(group.values()).reduce((a,b)=>a+b.length,0);
+  function clearGroup(){box(undefined);groupTo(new Map());}
+  function deleteSides(){
+    if(d.shapes.some((s,i)=>group.has(i)&&(s.depth||s.id&&d.shapes.some(t=>t.parent===s.id)))){
+      fail("Non puoi aprire il profilo di un solido. Modifica i vertici o curva i lati.");return;
+    }
+    commit({...d,shapes:d.shapes.flatMap((s,i)=>omitSides(s,group.get(i)??[]))});
+    select(-1);
+  }
   const [attachment,setAttachment]=useState<Pick<Shape,"parent"|"support">>({});
   const [editProfile,edit]=useState(false);
   const resolved=useMemo(()=>resolveShapes(d.shapes),[d.shapes]);
@@ -115,11 +127,11 @@ export default function SketchEditor({path,source,close,save}:Props){
   },[dirty]);
 
   function commit(next:Drawing,base=d){
-    past.current=[...past.current.slice(-59),base];future.current=[];
+    clearGroup();past.current=[...past.current.slice(-59),base];future.current=[];
     set(next);fail("");
   }
   function changeTool(t:Tool){
-    show("");setPoly([]);point(undefined);setTool(t);markFace(undefined);
+    clearGroup();show("");setPoly([]);point(undefined);setTool(t);markFace(undefined);
     if(t!=="select")select(-1);
   }
   function history(redo=false){
@@ -182,6 +194,7 @@ export default function SketchEditor({path,source,close,save}:Props){
     e.preventDefault();canvas.current!.focus();
     const p=position(e),target=e.target as Element;
     if(orbit){
+      markFace(undefined);
       canvas.current!.setPointerCapture(e.pointerId);
       drag.current={base:d,last:d,start:p,screen:screen(e),index:-1,pointer:e.pointerId,orbit:true};return;
     }
@@ -197,16 +210,26 @@ export default function SketchEditor({path,source,close,save}:Props){
       else if(!poly.length||distance(p,poly.at(-1)!)>2)setPoly([...poly,p]);
       return;
     }
-    const handle=target.getAttribute("data-handle");
+    const handle=target.getAttribute("data-handle"),side=target.getAttribute("data-bend");
+    const groupHit=target.hasAttribute("data-group");
+    if(tool==="select"&&!groupHit){
+      clearGroup();
+      if(hit<0){
+        const q=screen(e);box([q,q]);if(!editProfile)select(-1);
+        canvas.current!.setPointerCapture(e.pointerId);
+        drag.current={base:d,last:d,box:true,start:p,screen:q,index:-1,pointer:e.pointerId};
+        return;
+      }
+    }
     let index=d.shapes.length;
     if(tool==="select"){
-      index=handle===null?hit:selected;
-      select(index);if(index<0)return;
+      index=groupHit?Array.from(group.keys())[0]:handle===null?hit:selected;
+      if(!groupHit)select(index);if(index<0)return;
       setColor(d.shapes[index].color);
       if(model&&d.shapes[index].depth&&!editProfile)return;
     }
     canvas.current!.setPointerCapture(e.pointerId);
-    drag.current={base:d,last:d,start:p,screen:screen(e),index,handle:handle===null?undefined:Number(handle),pointer:e.pointerId};
+    drag.current={base:d,last:d,start:p,screen:screen(e),index,group:groupHit,side:side===null?undefined:Number(side),handle:handle===null?undefined:Number(handle),pointer:e.pointerId};
   }
   function move(e:PointerEvent<SVGSVGElement>){
     const g=drag.current;
@@ -214,22 +237,33 @@ export default function SketchEditor({path,source,close,save}:Props){
       const [x,y,a,b,w,h]=pan.current,k=canvas.current!.getScreenCTM()!.a;
       viewTo([a-(e.clientX-x)/k,b-(e.clientY-y)/k,w,h]);return;
     }
-    if(!g){if(faceMode)markFace(rendered?.pick(screen(e))?.polygon);if(tool==="poly")point(position(e));return;}
+    if(!g){if(faceMode)markFace(rendered?.highlight(screen(e)));if(tool==="poly")point(position(e));return;}
     if(g.pointer!==e.pointerId)return;
     const {base,start,index}=g,shapes=base.shapes.slice();
     const [sx,sy]=screen(e);
+    if(g.box){box([g.screen,[sx,sy]]);return;}
     if(g.orbit){
       g.last={...base,yaw:(base.yaw+(sx-g.screen[0])*.4)%360,pitch:limit(base.pitch-(sy-g.screen[1])*.4,-90,90)};
       set(g.last);return;
     }
     let p=position(e);
     if(tool==="select"){
-      if(g.handle!==undefined){
-        const points=shapes[index].points.slice();
-        if(g.handle===2&&shapes[index].kind==="line"){
-          const [a,b]=points;shapes[index]={...shapes[index],curve:[2*p[0]-(a[0]+b[0])/2,2*p[1]-(a[1]+b[1])/2]};
-        }else{points[g.handle]=snap(p,[],grid&&!e.altKey);shapes[index]={...shapes[index],points};}
-      }else shapes[index]=offset(shapes[index],p[0]-start[0],p[1]-start[1]);
+      if(g.group){
+        for(const [k,ids] of group){
+          const inv=projection({...base,frame:resolved[k].frame}).inverse;
+          const a=inv(g.screen),b=inv([sx,sy]);
+          shapes[k]=moveSides(shapes[k],ids,[b[0]-a[0],b[1]-a[1]]);
+        }
+      }else{
+        const inv=projection({...base,frame:resolved[index].frame}).inverse;
+        p=inv([sx,sy]);const a=inv(g.screen);
+        if(g.side!==undefined)shapes[index]=bend(shapes[index],g.side,p);
+        else if(g.handle!==undefined){
+          const points=nodes(shapes[index]).slice();
+          points[g.handle]=snap(p,[],grid&&!e.altKey);
+          shapes[index]={...shapes[index],kind:shapes[index].kind==="rect"?"poly":shapes[index].kind,points};
+        }else shapes[index]=offset(shapes[index],p[0]-a[0],p[1]-a[1]);
+      }
     }else if(tool==="pen"){
       if(g.fixed&&g.anchor){
         const a=closed(g.fixed)?g.fixed.points.reduce((far,v)=>distance(v,g.anchor!)>distance(far,g.anchor!)?v:far,g.fixed.points[0]):g.fixed.points[0];
@@ -268,6 +302,18 @@ export default function SketchEditor({path,source,close,save}:Props){
   function end(e:PointerEvent<SVGSVGElement>){
     pan.current=undefined;const g=drag.current;if(!g||g.pointer!==e.pointerId)return;
     clearTimeout(timer.current);drag.current=null;
+    if(g.box){
+      box(undefined);const to=screen(e);
+      if(e.type!=="pointerup"||distance(to,g.screen)<3)return;
+      const selection=new Map<number,number[]>();
+      resolved.forEach((s,i)=>{
+        if(model&&s.depth&&(!editProfile||selected!==i))return;
+        const {project}=projection({...d,frame:s.frame});
+        const list=edges(s).filter(edge=>insideBox(edge.points.map(p=>project(p)),g.screen,to)).map(edge=>edge.i);
+        if(list.length)selection.set(i,list);
+      });
+      groupTo(selection);return;
+    }
     const shape=g.last.shapes[g.index];
     if(e.type!=="pointerup"||g.last===g.base|| (!g.orbit&&tool!=="select"&&
       (!shape||shape.points.length===2 && distance(...shape.points as [Point,Point])<2))){
@@ -275,10 +321,10 @@ export default function SketchEditor({path,source,close,save}:Props){
     }
     if(tool==="guided"&&!g.orbit&&shape){
       const last=g.base.shapes.at(-1),[start,end]=shape.points;
-      if(last&&(last.kind==="line"||last.kind==="chain")&&!last.curve&&JSON.stringify(last.frame)===JSON.stringify(shape.frame)&&distance(last.points.at(-1)!,start)<12){
+      if(last&&(last.kind==="line"||last.kind==="chain")&&!last.curve&&!last.bends?.some(Boolean)&&JSON.stringify(last.frame)===JSON.stringify(shape.frame)&&distance(last.points.at(-1)!,start)<12){
         const points=[...last.points,end],loop=points.length>=4&&distance(points[0],end)<12;
         const joined:Shape={...last,kind:loop?"poly":"chain",points:loop?points.slice(0,-1):points};
-        commit({...g.base,shapes:[...g.base.shapes.slice(0,-1),joined]},g.base);select(g.index-1);
+        commit({...g.base,shapes:[...g.base.shapes.slice(0,-1),joined]},g.base);if(loop)changeTool("select");select(g.index-1);
         show(loop?"Profilo chiuso · E per estrudere":"Segmenti collegati");return;
       }
       commit(g.last,g.base);select(g.index);return;
@@ -338,15 +384,15 @@ export default function SketchEditor({path,source,close,save}:Props){
   const hint=tool==="guided"?"Trascina per un segmento dritto · Riparti dall’estremo per collegare più segmenti":tool==="poly"?"Clic sui vertici · Invio per chiudere · Esc per annullare":
     tool==="pen"?"Disegna liberamente · Tieni fermo il tratto per 0,4 secondi per regolarizzarlo":
     tool==="rotate"?"Trascina per ruotare · Doppio clic sulla faccia per disegnare":
-    tool==="select"?"Trascina per spostare · Canc per eliminare":
+    tool==="select"?(windowBox?(windowBox[1][0]<windowBox[0][0]?"Intersezione · Include i segmenti attraversati":"Finestra · Solo segmenti interamente contenuti"):count?count+" segmenti selezionati · Trascina per spostare · Canc per eliminare":"Trascina sul vuoto · Verso destra per contenere, verso sinistra per intersecare"):
     tool==="erase"?"Tocca un elemento per eliminarlo":tool==="text"?"Clicca dove vuoi scrivere":"Trascina · Maiusc per vincolare · Alt per ignorare la griglia";
   return <dialog ref={dialog} className={"sketch"+(full?" expanded":"")} aria-label="Schizzo" {...backdrop}
     onPaste={e=>{const f=e.clipboardData.files[0];if(f){e.preventDefault();void insert(f);}}}
-    onCancel={e=>{e.preventDefault();if(choosePlane)pickPlane(null);else if(faceMode){chooseFace(false);markFace(undefined);show("");}else if(poly.length)changeTool("select");else cancel();}}
+    onCancel={e=>{e.preventDefault();if(count)clearGroup();else if(choosePlane)pickPlane(null);else if(faceMode){chooseFace(false);markFace(undefined);show("");}else if(poly.length)changeTool("select");else cancel();}}
     onKeyDown={e=>{
       e.stopPropagation();
       if(e.key==="Escape"&&drag.current){
-        e.preventDefault();const g=drag.current;clearTimeout(timer.current);
+        e.preventDefault();clearGroup();const g=drag.current;clearTimeout(timer.current);
         if(g.raw){g.last=g.raw;g.fixed=undefined;set(g.raw);show("");}else{set(g.base);drag.current=null;}return;
       }
       if(busy||drag.current)return;
@@ -356,7 +402,7 @@ export default function SketchEditor({path,source,close,save}:Props){
 
       if(!ctrl&&e.key.toLowerCase()==="f")resetView();
       if(ctrl&&e.key.toLowerCase()==="z"){e.preventDefault();history(e.shiftKey);}
-      if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();remove(selected);}
+      if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();if(count)deleteSides();else remove(selected);}
       if(poly.length&&e.key==="Enter"){e.preventDefault();finishProfile();}
       if(!ctrl&&e.key.toLowerCase()==="e"&&closed(current))mode("3D",true);
     }}>
@@ -404,7 +450,7 @@ export default function SketchEditor({path,source,close,save}:Props){
             const k=limit(view[2]*(e.deltaY>0?1.15:1/1.15),90,3600)/view[2];
             viewTo([p.x+(view[0]-p.x)*k,p.y+(view[1]-p.y)*k,view[2]*k,view[3]*k]);
           }}
-          onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+          onPointerLeave={()=>markFace(undefined)} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
           {grid&&<g data-ui="" pointerEvents="none">
             {d.mode==="2D"?<><defs><pattern id="sk-dots" width="20" height="20" patternUnits="userSpaceOnUse" x="-2" y="-2"><circle cx="2" cy="2" r="1.2" fill="#c6ccdb"/></pattern></defs>
               <rect width="900" height="480" fill="url(#sk-dots)"/></>:
@@ -417,16 +463,33 @@ export default function SketchEditor({path,source,close,save}:Props){
               })}
           </g>}
           <Artwork drawing={editProfile?{...d,shapes:d.shapes.map((s,i)=>i===selected?{...resolved[i],depth:undefined}:s)}:{...d,shapes:resolved}} model={rendered}/>
-          {faceMode&&hoverFace&&<polygon data-ui="" pointerEvents="none" points={hoverFace.join(" ")} fill="#80d6d1" fillOpacity=".45" stroke="#326fac" strokeWidth="2"/>}
+          {faceMode&&hoverFace&&rendered&&<image data-ui="" pointerEvents="none" href={hoverFace} x={rendered.x} y={rendered.y} width={rendered.width} height={rendered.height}/>}
+          {windowBox&&<rect data-ui="" pointerEvents="none" x={Math.min(windowBox[0][0],windowBox[1][0])} y={Math.min(windowBox[0][1],windowBox[1][1])}
+            width={Math.abs(windowBox[0][0]-windowBox[1][0])} height={Math.abs(windowBox[0][1]-windowBox[1][1])}
+            fill={windowBox[1][0]<windowBox[0][0]?"#059669":"#2563eb"} fillOpacity=".14"
+            stroke={windowBox[1][0]<windowBox[0][0]?"#059669":"#2563eb"} strokeDasharray={windowBox[1][0]<windowBox[0][0]?"6 3":undefined}/>}
+          {Array.from(group,([i,list])=>{
+            const shape=resolved[i];if(!shape)return null;
+            const {project}=projection({...d,frame:shape.frame});
+            return <g key={i} data-ui="" fill="none" stroke="#226ee8" strokeWidth="6" strokeLinecap="round" cursor="move">
+              {edges(shape).filter(e=>list.includes(e.i)).map(e=><polyline key={e.i} data-group="" points={e.points.map(p=>project(p)).join(" ")}/>)}
+            </g>;
+          })}
           {poly.length>0&&<g data-ui="" stroke={color} fill="none" strokeWidth="2">
             <polyline points={poly.map(p=>project(p)).join(" ")}/>
             {hover&&<polyline strokeDasharray="5 4" points={[project(poly.at(-1)!),project(hover)].join(" ")}/>}
             <circle cx={project(poly[0])[0]} cy={project(poly[0])[1]} r="6" fill="white"/>
           </g>}
-          {current&&(!model||!current.depth||editProfile)&&(tool==="select"||tool==="guided"||tool==="pen"&&!drag.current)&&<g data-ui="" fill="white" stroke="#7657d6" strokeWidth="2">
-            {current.points.map((p,i)=>current.kind==="pen"&&i>0?null:<circle key={i} data-handle={current.kind==="pen"||current.kind==="text"?undefined:i} data-item={selected} cx={project(p)[0]} cy={project(p)[1]} r="5"/>)}
-            {current.kind==="line"&&tool==="select"&&(()=>{const [a,b]=current.points;const m:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2];const q=project(current.curve?[(m[0]+current.curve[0])/2,(m[1]+current.curve[1])/2]:m);return <circle data-handle="2" data-item={selected} cx={q[0]} cy={q[1]} r="6"><title>Trascina il centro per curvare</title></circle>})()}
-          </g>}
+          {current&&!count&&(!model||!current.depth||editProfile)&&(tool==="select"||tool==="guided"||tool==="pen"&&!drag.current)&&(()=>{
+            const {project}=projection({...d,frame:resolved[selected].frame});
+            return <g data-ui="" fill="white" stroke="#7657d6" strokeWidth="2">
+              {nodes(current).map((p,i)=>current.kind==="pen"&&i>0?null:<rect key={i} data-handle={current.kind==="pen"||current.kind==="text"?undefined:i} data-item={selected} x={project(p)[0]-5} y={project(p)[1]-5} width="10" height="10"/>)}
+              {tool==="select"&&["rect","poly","line","chain"].includes(current.kind)&&edges(current).map(({center,i})=>{
+                const q=project(center);
+                return <circle key={i} data-bend={i} data-item={selected} cx={q[0]} cy={q[1]} r="5.5" stroke="#087e87"><title>Trascina per curvare il lato</title></circle>;
+              })}
+            </g>;
+          })()}
         </svg>
       </div>
       <div className="sk-row sk-options">
@@ -445,7 +508,8 @@ export default function SketchEditor({path,source,close,save}:Props){
           {!current.cut&&current.direction==="both"&&<label>Secondo lato <input type="number" aria-label="Profondità secondo lato" min={0} max={150} value={current.reverse??current.depth} onChange={e=>patch({reverse:limit(Number(e.target.value),0,150)})}/> mm</label>}
           <button onClick={()=>{if(editProfile){edit(false);set({...d,yaw:45,pitch:35.264});}else editSelected();}}>{editProfile?"Fine modifica":"Modifica profilo"}</button>
         </>}
-        {current&&<><button title="Duplica" onClick={()=>add({...offset(current,20,20),id:current.id?crypto.randomUUID():undefined})}><Copy/></button><button title="Elimina" onClick={()=>remove(selected)}><Trash2/></button></>}
+        {!!count&&<button title="Elimina segmenti" onClick={deleteSides}><Trash2/>{count}</button>}
+        {current&&!count&&<><button title="Duplica" onClick={()=>add({...offset(current,20,20),id:current.id?crypto.randomUUID():undefined})}><Copy/></button><button title="Elimina" onClick={()=>remove(selected)}><Trash2/></button></>}
         {poly.length>=3&&<button onClick={finishProfile}>Chiudi profilo</button>}
         <span/>
         {empty&&!poly.length&&<button onClick={()=>add({kind:"poly",points:[[280,360],[600,360],[600,328],[312,328],[312,120],[280,120]],color})}>Staffa a L</button>}

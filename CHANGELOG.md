@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Schizzi con lati curvi anche nei profili chiusi, maniglie distinte, selezione a finestra e intersezione, superfici senza tratteggio e anteprima della faccia completa.
+
 - In stampa e nei PDF gli a capo singoli e le righe vuote della nota vengono conservati sulla griglia da 5 mm.
 
 - In stampa e nei PDF con MP_Hand e Handy le caselle delle attività e i segni di spunta sono disegnati a matita.

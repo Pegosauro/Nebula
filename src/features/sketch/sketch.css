@@ -63,3 +63,4 @@
 .sk-plane path:hover{opacity:.68}
 .sk-operations button[aria-pressed="true"]{font-weight:700}
 .sk-options input[type="checkbox"]{width:auto}
+.sk-select [data-bend] {cursor:grab}

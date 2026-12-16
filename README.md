@@ -85,6 +85,10 @@ Ogni versione usa un nuovo allegato SVG nella cartella `attachments`. La nota ma
 
 ### Schizzi guidati e operazioni 3D
 
-Un nuovo schizzo nasce in 2D senza piano. **Matita guidata** mostra segmenti dritti già durante il trascinamento; ripartendo dall’ultimo estremo si possono concatenare e chiudere. In **Seleziona**, trascina la maniglia centrale di una linea per curvarla senza muoverne gli estremi. La matita libera resta disponibile.
+Un nuovo schizzo nasce in 2D senza piano. **Matita guidata** mostra segmenti dritti già durante il trascinamento; ripartendo dall’ultimo estremo si possono concatenare e chiudere. In **Seleziona**, sposta i vertici con le maniglie quadrate. Trascina un cerchio per curvare il lato corrispondente anche su rettangoli, spezzate e profili chiusi. Riportalo al centro della corda per raddrizzare il lato. La matita libera resta disponibile.
 
 Aprendo **Modello** o usando **Estrudi** per la prima volta, scegli sul cubo **Superiore**, **Frontale** o **Destro**. Il profilo chiuso può estrudere davanti, dietro, su due lati con quote distinte o simmetricamente. Dopo il primo volume, **Matita guidata** permette di scegliere una faccia esterna; il foglio si orienta frontalmente. Usa **Estrudi** per aggiungere un volume o **Taglia** per asportare dal solo corpo che ospita la faccia, con profondità o passante. L’albero raccoglie profili, estrusioni e tagli; **Modifica profilo** mostra le maniglie dello schizzo selezionato. Se il corpo ha lavorazioni collegate, rimuovi prima queste ultime. Gli schizzi SVG legacy continuano a essere leggibili.
+
+Con **Seleziona e sposta**, trascina dal vuoto verso destra per includere solo i segmenti interamente nella finestra blu. Verso sinistra, il rettangolo verde tratteggiato include anche quelli attraversati. Trascina uno dei lati evidenziati per spostarli insieme, Esc deseleziona e Canc elimina. Per proteggere i solidi, non è consentito aprirne il profilo eliminando singoli lati.
+
+Lo stile a mano mantiene il tratto senza tratteggio del riempimento. Quando scegli una faccia, il colore evidenzia la superficie piana visibile e collegata. Gli SVG già salvati mantengono l’anteprima originale finché non modifichi e salvi lo schizzo.

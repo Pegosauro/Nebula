@@ -17,7 +17,7 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
   const {project}=projection({...d,frame:s.frame});
   const front=vertices(s).map(p=>project(p)), loop=!!closed(s);
   const [a,b]=front;
-  const outline=s.curve&&s.kind==="line"?"M"+coords(a)+" Q"+coords(project(s.curve))+" "+coords(b):stroke(front,loop,d.hand && s.kind!=="pen");
+  const outline=s.curve&&s.kind==="line"?"M"+coords(a)+" Q"+coords(project(s.curve))+" "+coords(front.at(-1)!):stroke(front,loop,d.hand && s.kind!=="pen");
   const text=(p:Point,label:string,center=false)=><text x={p[0]} y={p[1]} textAnchor={center?"middle":"start"}
     fontFamily={d.hand?"MP_Hand, cursive":"sans-serif"} fontSize={d.hand?21:17} fill={s.color}
     stroke="white" strokeWidth="5" paintOrder="stroke" dominantBaseline="central">{label}</text>;
@@ -29,7 +29,6 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
   };
   return <g data-item={index} stroke={s.color} strokeWidth={d.hand?2.3:2} strokeLinejoin="round" strokeLinecap="round" fill="none">
     <path d={outline} fill={loop?s.color:"none"} fillOpacity={loop?.09:0}/>
-    {loop && d.hand && <path d={outline} fill="url(#hatch)" stroke="none"/>}
     {d.hand && s.kind!=="pen" && !s.curve && <path d={stroke(front,loop,false)} opacity=".4" strokeWidth="1" transform="translate(.8 -.6)"/>}
     {(s.kind==="dim" || s.kind==="arrow") && arrow(b,a)}
     {s.kind==="dim" && <>{arrow(a,b)}{text([(a[0]+b[0])/2,(a[1]+b[1])/2],s.label || measure(s),true)}</>}
@@ -40,9 +39,6 @@ export function measure(s:Shape){
 }
 export const Artwork=memo(function Artwork({drawing:d,model}:{drawing:Drawing;model?:ReturnType<typeof import("./solids").renderModel>}) {
   return <>
-    <defs>
-      <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#6981a2" strokeWidth=".8" opacity=".55"/></pattern>
-    </defs>
     <g data-art="">
       {d.photo && <image href={d.photo} width="900" height="480"/>}
       {model&&<image href={model.url} x={model.x} y={model.y} width={model.width} height={model.height}/>}
