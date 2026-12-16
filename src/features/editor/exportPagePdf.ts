@@ -27,15 +27,16 @@ body { margin: 0; color: #202735; background: white; font: var(--size-0, 4.2mm)/
 .pdf-block { display: flow-root; }
 .pdf-block > p:has(> img:only-child) { break-inside: avoid; }
 p,ul,ol,li { margin-block: 0; }
+.pdf-empty-line { display: block; height: 5mm; break-inside: avoid; }
 h1,h2,h3,h4,h5,h6 { position: relative; font-weight: 700; line-height: 10mm; break-after: avoid; margin: 0; }
 h1 { font-size: var(--size-1, 8.4mm); top: var(--shift-1, 0px); }
 h2 { font-size: var(--size-2, 7mm); top: var(--shift-2, 0px); }
 h3 { font-size: var(--size-3, 5.6mm); top: var(--shift-3, 0px); }
 h4,h5,h6 { font-size: var(--size-4, 4.2mm); top: var(--shift-4, 0px); }
-:is(h1,h2,h3,h4,h5,h6):has(+ :not(h1,h2,h3,h4,h5,h6,hr)) { padding-bottom: 5mm; }
+:is(h1,h2,h3,h4,h5,h6):has(+ :not(h1,h2,h3,h4,h5,h6,hr,.pdf-empty-line)) { padding-bottom: 5mm; }
 hr { display: none; }
 @media print {
-  .pdf-content > :not(hr) ~ hr + :not(hr) { break-before: page; }
+  .pdf-content > :not(hr,.pdf-empty-line) ~ hr + :not(hr) { break-before: page; }
 }
 p,li { orphans: 3; widows: 3; } img { max-width: 100%; height: auto; max-height: 245mm; object-fit: contain; break-inside: avoid; }
 pre { margin: 5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 5mm; border: 1px solid #ddd; }
@@ -72,7 +73,7 @@ body:is([data-font="MP_Hand"],[data-font="Handy"]) .pdf-block:has(> .nebula-quot
 
 export function pagePdfContent(content: string): HTMLElement {
   const article=document.createElement("article");
-  const body=document.createElement("div");body.className="pdf-content";body.innerHTML=renderMarkdownSafe(content,navigationKnowledge());
+  const body=document.createElement("div");body.className="pdf-content";body.innerHTML=renderMarkdownSafe(content,navigationKnowledge(),{preserveLineSpacing:true});
   for(const table of body.querySelectorAll<HTMLTableElement>("table")) {
     table.style.width="100%";
     const cols=[...table.querySelectorAll<HTMLTableColElement>("col")];

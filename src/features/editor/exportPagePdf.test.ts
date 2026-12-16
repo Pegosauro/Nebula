@@ -137,3 +137,41 @@ describe("PDF pencil checkboxes", () => {
     expect(doc.body.textContent).toContain("Seconda");
   });
 });
+
+describe("PDF source line spacing", () => {
+  it("preserves single line breaks and counts blank rows without changing inline formatting", () => {
+    const article = pagePdfContent("---\r\npdfFont: Handy\r\n---\r\nPrima\r\n**Seconda**\r\n\r\nTerza\r\n \r\n\r\nQuarta");
+    const content = article.querySelector(".pdf-content")!;
+    expect(Array.from(content.children, el => el.classList.contains("pdf-empty-line") ? "empty" : el.innerHTML))
+      .toEqual(["Prima<br><strong>Seconda</strong>", "empty", "Terza", "empty", "empty", "Quarta"]);
+  });
+
+  it("keeps blank rows inside a list and a quote", () => {
+    const article = pagePdfContent("- Prima\n  seconda\n\n\n- Terza\n\n> [!TIP]\n> Prima\n>\n> Seconda");
+    const items = article.querySelectorAll("li");
+    expect(items[0]?.querySelector("br")).not.toBeNull();
+    expect(items[0]?.querySelectorAll(".pdf-empty-line")).toHaveLength(2);
+    expect(items[1]?.querySelectorAll(".pdf-empty-line")).toHaveLength(0);
+    expect(article.querySelectorAll(".quote-block-content .pdf-empty-line")).toHaveLength(1);
+    expect(article.querySelector(".quote-block-content")?.textContent).not.toContain("[!TIP]");
+  });
+
+  it("keeps the contents of fenced code and tables intact", () => {
+    const article = pagePdfContent("```txt\nA\n\nB\n```\n\n| X | Y |\n| --- | --- |\n| A | B |\n\nFine");
+    expect(article.querySelector("code")?.textContent?.trimEnd()).toBe("A\n\nB");
+    expect(article.querySelectorAll("tbody td")).toHaveLength(2);
+    expect(article.querySelectorAll(".pdf-content > .pdf-empty-line")).toHaveLength(2);
+    expect(article.querySelectorAll("pre .pdf-empty-line, table .pdf-empty-line")).toHaveLength(0);
+  });
+
+  it("does not turn a quick note metadata marker into a visible empty row", () => {
+    const article = pagePdfContent("## 16/12/2026 · 13:15\n<!-- nebula-quick-note:abc -->\n\nTesto");
+    expect(article.querySelectorAll(".pdf-empty-line")).toHaveLength(1);
+    expect(article.textContent).not.toContain("nebula-quick-note");
+  });
+
+  it("preserves leading and trailing blank rows, while a single terminal newline adds none", () => {
+    expect(pagePdfContent("\n\nA\n\n\n").querySelectorAll(".pdf-empty-line")).toHaveLength(4);
+    expect(pagePdfContent("A\n").querySelectorAll(".pdf-empty-line")).toHaveLength(0);
+  });
+});

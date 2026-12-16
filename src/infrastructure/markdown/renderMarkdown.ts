@@ -2,7 +2,7 @@ import { externalLinkTitle, externalLinkTitleSuffix } from "../../domain/externa
 import { splitTextComments } from "../../domain/textComments";
 import { fencedPayload } from "../../domain/codeBlock";
 import { calloutTag, quoteBlockGlyph, quoteKind } from "./quoteBlocks";
-import { maskInternalNoteMarkers } from "./internalNoteMarkers";
+import { internalNoteMarkerRanges, maskInternalNoteMarkers } from "./internalNoteMarkers";
 import { withoutFrontmatter } from "../../domain/noteProperties";
 import DOMPurify from "dompurify";
 import { Marked, type Token, type Tokens } from "marked";
@@ -53,6 +53,53 @@ function preserveQuoteLines(tokens: Token[]): Token[] {
   });
 }
 
+type PdfSpace = Tokens.Space & { pdfBlankRows?: number };
+
+function blankRowsToken(rows: number): PdfSpace {
+  return { type: "space", raw: "", pdfBlankRows: rows };
+}
+
+// Markdown consumes a line ending between blocks. Count only the additional
+// physical lines. Work on block tokens so code, tables and inline syntax retain
+// their original meaning. Loose list items have their own separator in item.raw.
+function preserveBlankRows(tokens: Token[], includeTrailing = true): Token[] {
+  const count = (raw: string) => (raw.match(/\n/g) ?? []).length;
+  const trailing = (raw: string) => count(raw.match(/(?:\n[ \t]*)+$/)?.[0] ?? "");
+  const result: Token[] = [];
+  let previous: Token | undefined;
+  for (const [index, token] of tokens.entries()) {
+    if (token.type === "space") {
+      const rows = Math.max(0, count(token.raw) + (previous ? trailing(previous.raw) - 1 : 0));
+      if (rows && (includeTrailing || index < tokens.length - 1)) result.push(blankRowsToken(rows));
+      continue;
+    }
+    if (token.type === "blockquote") {
+      const quote = token as Tokens.Blockquote;
+      quote.tokens = preserveBlankRows(quote.tokens);
+    } else if (token.type === "list") {
+      const list = token as Tokens.List;
+      list.items.forEach((item, i) => {
+        item.tokens = preserveBlankRows(item.tokens, false);
+        if (i < list.items.length - 1) {
+          const rows = Math.max(0, trailing(item.raw) - 1);
+          if (rows) item.tokens.push(blankRowsToken(rows));
+        }
+      });
+    }
+    // A block tokenizer may consume several line endings without emitting a
+    // separate space token (e.g. HTML blocks or link reference definitions).
+    const next = tokens[index + 1];
+    if (next?.type !== "space" && (next || includeTrailing) &&
+        token.type !== "code" && token.type !== "blockquote" && token.type !== "list") {
+      const rows = Math.max(0, trailing(token.raw) - 1);
+      result.push(token);
+      if (rows) result.push(blankRowsToken(rows));
+    } else result.push(token);
+    previous = token;
+  }
+  return result;
+}
+
 const parser = new Marked({ gfm: true, breaks: false });
 parser.use({
   extensions: [{
@@ -67,6 +114,9 @@ parser.use({
     renderer(token) { return `<mark${token.color ? ` data-highlight-color="${token.color}"` : ""}>${this.parser.parseInline(token.tokens!)}</mark>`; },
   }],
   renderer: {
+    space(token) {
+      return '<div class="pdf-empty-line" aria-hidden="true"></div>\n'.repeat((token as PdfSpace).pdfBlankRows ?? 0);
+    },
     code(token) {
       const key = (token as Tokens.Code & { nebulaKey?: string }).nebulaKey;
       if (key === undefined) return false;
@@ -96,10 +146,17 @@ parser.use({
     },
   },
 });
-export function renderMarkdownSafe(source: string, knowledge?: KnowledgeIndexData, options?: { omitMedia?: boolean; interactiveCode?: boolean; externalLinkAppearance?: boolean }): string {
-  source = maskInternalNoteMarkers(withoutFrontmatter(splitTextComments(source).body));
+export function renderMarkdownSafe(source: string, knowledge?: KnowledgeIndexData, options?: { omitMedia?: boolean; interactiveCode?: boolean; externalLinkAppearance?: boolean; preserveLineSpacing?: boolean }): string {
+  source = withoutFrontmatter(splitTextComments(source).body);
+  if (options?.preserveLineSpacing) {
+    // Capture markers are metadata, even when blank lines are significant.
+    for (const { from, to } of internalNoteMarkerRanges(source).toReversed()) {
+      source = source.slice(0, from) + source.slice(to);
+    }
+  } else source = maskInternalNoteMarkers(source);
   const tables = source.includes("<!-- nebula-table:") ? markdownTables(source) : [];
-  const tokens = parser.lexer(knowledge ? renderWikilinks(source, knowledge) : source);
+  const input = knowledge ? renderWikilinks(source, knowledge) : source;
+  const tokens = parser.lexer(input, options?.preserveLineSpacing ? { ...parser.defaults, breaks: true } : undefined);
   const tablePrefix = `${crypto.randomUUID()}:`;
   let index = 0;
   for (const token of tokens) if (token.type === "table") (token as Tokens.Table & { nebulaKey: string }).nebulaKey = `${tablePrefix}${index++}`;
@@ -113,7 +170,7 @@ export function renderMarkdownSafe(source: string, knowledge?: KnowledgeIndexDat
       codeBlocks.push({ info: code.lang ?? "", source: code.codeBlockStyle === "indented" ? code.text : fencedPayload(code.raw) ?? code.text });
     }
   });
-  const rendered = parser.parser(tokens);
+  const rendered = parser.parser(options?.preserveLineSpacing ? preserveBlankRows(tokens) : tokens);
   const safe = DOMPurify.sanitize(rendered, {
     FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form", "svg", "math", ...(options?.omitMedia ? ["img", "video", "audio", "source"] : [])],
     FORBID_ATTR: ["style", "srcdoc", "srcset", "contenteditable", "data-task-index", "data-text-comment", "data-text-comment-focus", "data-nebula-link-appearance"],
