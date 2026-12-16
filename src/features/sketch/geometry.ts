@@ -3,7 +3,7 @@ import {planeProjection, validFrame,type Frame} from "./space";
 export type Point = [number, number];
 export const kinds = ["chain","pen","line","arrow","rect","ellipse","poly","text","dim"] as const;
 export type Kind = typeof kinds[number];
-export type Shape = { kind: Kind; points: Point[]; color: string; label?: string; frame?:Frame; cut?:boolean; depth?: number; reverse?: number; direction?: "forward"|"backward"|"both"|"symmetric"; through?:boolean; id?:string; parent?:string; support?:number; curve?:Point; bends?:(Point|null)[] };
+export type Shape = { kind: Kind; points: Point[]; color: string; label?: string; frame?:Frame; cut?:boolean; depth?: number; reverse?: number; direction?: "forward"|"backward"|"both"|"symmetric"; through?:boolean; id?:string; parent?:string; support?:number; curve?:Point; bends?:(Point|null)[]; arcs?:({radius:number;large:boolean}|null)[] };
 export type Drawing = { frame?:Frame; mode: "2D" | "Isometria" | "3D"; hand: boolean; yaw: number; pitch: number; shapes: Shape[]; photo?: string };
 export const initial: Drawing = { mode: "2D", hand: true, yaw: 45, pitch: 35.264, shapes: [] };
 export const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
@@ -11,7 +11,7 @@ export const closed = (s?: Shape) => s && ["rect","ellipse","poly"].includes(s.k
 export const limit = (v:number, min:number, max:number) => Math.max(min, Math.min(max,v));
 
 export function vertices(s: Shape): Point[] {
-  if(s.bends?.some(Boolean)||s.curve){
+  if(s.arcs?.some(Boolean)||s.bends?.some(Boolean)||s.curve){
     const list=edges(s);
     if(list.length)return [...list.flatMap(e=>e.points.slice(0,-1)),...(closed(s)?[]:[list.at(-1)!.b])];
   }
@@ -61,6 +61,8 @@ export function readDrawing(xml: string): Drawing {
       (s.id===undefined || typeof s.id==="string" && /^[\w-]{1,100}$/.test(s.id)) &&
       (s.parent===undefined || typeof s.parent==="string" && /^[\w-]{1,100}$/.test(s.parent)) &&
       (s.support===undefined || Number.isFinite(s.support)&&Math.abs(s.support)<1e6) &&
+      (s.arcs===undefined || Array.isArray(s.arcs)&&s.arcs.length<=12000&&s.arcs.every(a=>a===null||
+        a&&typeof a.large==="boolean"&&Number.isFinite(a.radius)&&Math.abs(a.radius)>0&&Math.abs(a.radius)<=1e10)) &&
       (s.bends===undefined || Array.isArray(s.bends)&&s.bends.length<=12000&&s.bends.every(p=>p===null||validPoint(p))) &&
       (s.curve===undefined || s.kind==="line"&&validPoint(s.curve)) &&
       (s.direction===undefined || ["forward","backward","both","symmetric"].includes(s.direction)) &&

@@ -90,3 +90,26 @@ it("distinguishes a window from a crossing, including a curve outside its chord"
   expect(insideBox(side.points,[52,39],[48,41])).toBe(true);
   expect(insideBox(side.points,[52,0],[48,5])).toBe(false);
 });
+
+import {arcPath,fitsRadii,withArc} from "./edges";
+it("preserves a circular radius for minor, semicircular and major arcs on either side",()=>{
+  for(const height of [-80,-50,-15,15,50,80]){
+    const s=bend({...pen,kind:"line",points:[[0,0],[100,0]]},0,[67,height]);
+    const edge=edges(s)[0];
+    const radius=(2500+height*height)/(2*height);
+    expect(edge.arc?.radius).toBeCloseTo(radius);
+    expect(edge.arc?.large).toBe(Math.abs(height)>50);
+    expect(edge.center[1]).toBeCloseTo(height);
+    for(const [x,y] of edge.points)
+      expect(Math.hypot(x-50,y-(height-radius))).toBeCloseTo(Math.abs(radius),8);
+    expect(arcPath(s)).toContain(" A");
+  }
+});
+it("retains the chosen radius when moving an endpoint and rejects a chord longer than the diameter",()=>{
+  const arc=withArc({...pen,kind:"rect",points:[[0,0],[100,80]]},0,60);
+  const moved=moveSides(arc,[1],[10,10]);
+  expect(fitsRadii(moved)).toBe(true);
+  expect(edges(moved)[0].arc?.radius).toBe(60);
+  expect(fitsRadii(moveSides(arc,[1],[21,0]))).toBe(false);
+  expect(readDrawing(encode({...initial,shapes:[arc]})).shapes[0].arcs).toEqual(arc.arcs);
+});

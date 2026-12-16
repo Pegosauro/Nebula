@@ -1,4 +1,4 @@
-import {bend,edges,insideBox,moveSides,nodes,omitSides} from "./edges";
+import {withArc,fitsRadii,bend,edges,insideBox,moveSides,nodes,omitSides} from "./edges";
 import { guide } from "./smart";
 import { planes, axes, camera } from "./space";
 import { build, faceSupport, renderModel, resolveShapes } from "./solids";
@@ -39,7 +39,20 @@ export default function SketchEditor({path,source,close,save}:Props){
   const label=useRef<HTMLInputElement>(null),file=useRef<HTMLInputElement>(null);
   const timer=useRef<number>(0);
   const [library,showLibrary]=useState(false);
+  const [sideIndex,chooseSide]=useState<number>();
   const current=d.shapes[selected],{project,inverse}=projection(d);
+  const side=current&&sideIndex!==undefined?edges(current)[sideIndex]:undefined;
+  function setRadius(input:HTMLInputElement){
+    if(!side||!current)return;
+    const value=Number(input.value.trim().replace(",", "."))*4;
+    if(!Number.isFinite(value)||value<side.half||value<=0||value>1e10){
+      input.value=side.arc?String(Math.abs(side.arc.radius)/4):"";
+      fail("Raggio minimo "+Math.ceil(side.half*250)/1000+" mm (metà della distanza tra i vertici).");
+      return;
+    }
+    const sign=Math.sign(side.arc?.radius??1);
+    patch(withArc(current,side.i,sign*value,side.arc?.large));
+  }
   const [choosePlane,pickPlane]=useState<"model"|"extrude"|null>(null);
   const [faceMode,chooseFace]=useState(false);
   const [hoverFace,markFace]=useState<string>();
@@ -131,7 +144,7 @@ export default function SketchEditor({path,source,close,save}:Props){
     set(next);fail("");
   }
   function changeTool(t:Tool){
-    clearGroup();show("");setPoly([]);point(undefined);setTool(t);markFace(undefined);
+    chooseSide(undefined);clearGroup();show("");setPoly([]);point(undefined);setTool(t);markFace(undefined);
     if(t!=="select")select(-1);
   }
   function history(redo=false){
@@ -213,6 +226,7 @@ export default function SketchEditor({path,source,close,save}:Props){
     const handle=target.getAttribute("data-handle"),side=target.getAttribute("data-bend");
     const groupHit=target.hasAttribute("data-group");
     if(tool==="select"&&!groupHit){
+      chooseSide(side===null?undefined:Number(side));
       clearGroup();
       if(hit<0){
         const q=screen(e);box([q,q]);if(!editProfile)select(-1);
@@ -264,6 +278,10 @@ export default function SketchEditor({path,source,close,save}:Props){
           shapes[index]={...shapes[index],kind:shapes[index].kind==="rect"?"poly":shapes[index].kind,points};
         }else shapes[index]=offset(shapes[index],p[0]-a[0],p[1]-a[1]);
       }
+      if(shapes.some((s,k)=>s!==base.shapes[k]&&!fitsRadii(s))){
+        show("Con questo raggio la distanza tra i vertici non può superare il diametro.");return;
+      }
+      show("");
     }else if(tool==="pen"){
       if(g.fixed&&g.anchor){
         const a=closed(g.fixed)?g.fixed.points.reduce((far,v)=>distance(v,g.anchor!)>distance(far,g.anchor!)?v:far,g.fixed.points[0]):g.fixed.points[0];
@@ -321,7 +339,7 @@ export default function SketchEditor({path,source,close,save}:Props){
     }
     if(tool==="guided"&&!g.orbit&&shape){
       const last=g.base.shapes.at(-1),[start,end]=shape.points;
-      if(last&&(last.kind==="line"||last.kind==="chain")&&!last.curve&&!last.bends?.some(Boolean)&&JSON.stringify(last.frame)===JSON.stringify(shape.frame)&&distance(last.points.at(-1)!,start)<12){
+      if(last&&(last.kind==="line"||last.kind==="chain")&&!last.curve&&!last.arcs?.some(Boolean)&&!last.bends?.some(Boolean)&&JSON.stringify(last.frame)===JSON.stringify(shape.frame)&&distance(last.points.at(-1)!,start)<12){
         const points=[...last.points,end],loop=points.length>=4&&distance(points[0],end)<12;
         const joined:Shape={...last,kind:loop?"poly":"chain",points:loop?points.slice(0,-1):points};
         commit({...g.base,shapes:[...g.base.shapes.slice(0,-1),joined]},g.base);if(loop)changeTool("select");select(g.index-1);
@@ -331,7 +349,7 @@ export default function SketchEditor({path,source,close,save}:Props){
     }
     commit(g.last,g.base);
     if(!g.orbit && (tool!=="pen"||g.fixed)){
-      changeTool(g.fixed&&!closed(shape)?"pen":"select");select(g.index);
+      changeTool(g.fixed&&!closed(shape)?"pen":"select");select(g.index);chooseSide(g.side);
       if(g.fixed)show(closed(shape)?"Profilo chiuso · E per estrudere":"Tratto corretto · Ctrl Z per annullare");
     }
   }
@@ -486,7 +504,7 @@ export default function SketchEditor({path,source,close,save}:Props){
               {nodes(current).map((p,i)=>current.kind==="pen"&&i>0?null:<rect key={i} data-handle={current.kind==="pen"||current.kind==="text"?undefined:i} data-item={selected} x={project(p)[0]-5} y={project(p)[1]-5} width="10" height="10"/>)}
               {tool==="select"&&["rect","poly","line","chain"].includes(current.kind)&&edges(current).map(({center,i})=>{
                 const q=project(center);
-                return <circle key={i} data-bend={i} data-item={selected} cx={q[0]} cy={q[1]} r="5.5" stroke="#087e87"><title>Trascina per curvare il lato</title></circle>;
+                return <circle key={i} data-bend={i} data-item={selected} cx={q[0]} cy={q[1]} r="5.5" stroke="#087e87"><title>Trascina per curvare o fai clic per impostare il raggio</title></circle>;
               })}
             </g>;
           })()}
@@ -496,6 +514,14 @@ export default function SketchEditor({path,source,close,save}:Props){
         {colors.map(c=><button key={c} title={"Colore "+c} aria-pressed={(current?.color??color)===c} onClick={()=>{setColor(c);if(current)patch({color:c});}}><b style={{background:c}}/></button>)}
         <button title="Aggancio alla griglia da 5 mm" aria-pressed={grid} onClick={()=>toggle(!grid)}><Magnet/>5 mm</button>
         <i/>
+        {side&&tool==="select"&&!count&&(!model||!current.depth||editProfile)&&<label>Raggio
+          <input key={selected+"-"+side.i+"-"+side.arc?.radius} aria-label="Raggio in mm" inputMode="decimal"
+            style={{width:94}} placeholder="mm" defaultValue={side.arc?String(+(Math.abs(side.arc.radius)/4).toFixed(5)):""}
+            onBlur={e=>{if(e.currentTarget.value!==e.currentTarget.defaultValue)setRadius(e.currentTarget);}}
+            onKeyDown={e=>{
+              if(e.key==="Escape"){e.preventDefault();e.stopPropagation();e.currentTarget.value=e.currentTarget.defaultValue;canvas.current?.focus();}
+              if(e.key==="Enter"){e.preventDefault();canvas.current?.focus();}
+            }}/> mm</label>}
         {current&&(current.kind==="text"||current.kind==="dim")&&<input aria-label="Etichetta" ref={label} maxLength={180} placeholder={current.kind==="dim"?measure(current):"Testo"} value={current.label??""} onChange={e=>patch({label:e.target.value})}/>}
         {tool==="pen"&&<label>Angolo <input aria-label="Tolleranza angolare" type="number" min={1} max={15} value={angle} onChange={e=>tolerance(limit(+e.target.value,1,15))}/>°</label>}
         {closed(current)&&(!model||!current.depth||current.cut)&&<button onClick={()=>mode("3D",true)} title="Estrudi (E)"><Box/>Estrudi</button>}

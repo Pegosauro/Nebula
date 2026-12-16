@@ -42,6 +42,12 @@ for (const width of [1280,1920]) test("Schizzo modificabile nel Vault "+width,as
   await page.mouse.move(mx,my);await page.mouse.down();
   await page.mouse.move(mx-35,my,{steps:4});await page.mouse.up();
   expect((await svg.locator('[data-bend="3"]').boundingBox())!.x).toBeLessThan(mid.x-30);
+  const radius=dialog.getByLabel("Raggio in mm");
+  await radius.fill("1");await radius.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Raggio minimo");
+  await radius.fill("32,5");await radius.press("Enter");
+  await expect(svg.locator("[data-item] path").first()).toHaveAttribute("d",/ A130 130 /);
+  await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   const boxDrag=async(a:number,b:number,c:number,d:number)=>{
     await page.mouse.move(a,b);await page.mouse.down();

@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Schizzi con archi circolari a raggio fisso, regolabili dalla maniglia o con un valore in millimetri.
+
 - Schizzi con lati curvi anche nei profili chiusi, maniglie distinte, selezione a finestra e intersezione, superfici senza tratteggio e anteprima della faccia completa.
 
 - In stampa e nei PDF gli a capo singoli e le righe vuote della nota vengono conservati sulla griglia da 5 mm.

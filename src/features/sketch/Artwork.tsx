@@ -1,3 +1,4 @@
+import {arcPath} from "./edges";
 import { memo } from "react";
 import { closed, distance, projection, vertices, type Drawing, type Point, type Shape } from "./geometry";
 import handFont from "../../fonts/MP_Hand.ttf?inline";
@@ -17,7 +18,10 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
   const {project}=projection({...d,frame:s.frame});
   const front=vertices(s).map(p=>project(p)), loop=!!closed(s);
   const [a,b]=front;
-  const outline=s.curve&&s.kind==="line"?"M"+coords(a)+" Q"+coords(project(s.curve))+" "+coords(front.at(-1)!):stroke(front,loop,d.hand && s.kind!=="pen");
+  const circular=s.arcs?.some(Boolean);
+  const [x,y]=project([0,0]),u=project([1,0]),v=project([0,1]);
+  const matrix=circular?"matrix("+[u[0]-x,u[1]-y,v[0]-x,v[1]-y,x,y].join(" ")+")":undefined;
+  const outline=circular?arcPath(s):s.curve&&s.kind==="line"?"M"+coords(a)+" Q"+coords(project(s.curve))+" "+coords(front.at(-1)!):stroke(front,loop,d.hand && s.kind!=="pen");
   const text=(p:Point,label:string,center=false)=><text x={p[0]} y={p[1]} textAnchor={center?"middle":"start"}
     fontFamily={d.hand?"MP_Hand, cursive":"sans-serif"} fontSize={d.hand?21:17} fill={s.color}
     stroke="white" strokeWidth="5" paintOrder="stroke" dominantBaseline="central">{label}</text>;
@@ -28,8 +32,8 @@ function Item({shape:s, drawing:d, index}:{shape:Shape; drawing:Drawing; index:n
     return <path d={stroke([tip(angle-.4),p,tip(angle+.4)],false,d.hand)} fill="none"/>;
   };
   return <g data-item={index} stroke={s.color} strokeWidth={d.hand?2.3:2} strokeLinejoin="round" strokeLinecap="round" fill="none">
-    <path d={outline} fill={loop?s.color:"none"} fillOpacity={loop?.09:0}/>
-    {d.hand && s.kind!=="pen" && !s.curve && <path d={stroke(front,loop,false)} opacity=".4" strokeWidth="1" transform="translate(.8 -.6)"/>}
+    <path d={outline} transform={matrix} fill={loop?s.color:"none"} fillOpacity={loop?.09:0}/>
+    {!circular && d.hand && s.kind!=="pen" && !s.curve && <path d={stroke(front,loop,false)} opacity=".4" strokeWidth="1" transform="translate(.8 -.6)"/>}
     {(s.kind==="dim" || s.kind==="arrow") && arrow(b,a)}
     {s.kind==="dim" && <>{arrow(a,b)}{text([(a[0]+b[0])/2,(a[1]+b[1])/2],s.label || measure(s),true)}</>}
   </g>;
