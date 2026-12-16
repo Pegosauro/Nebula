@@ -50,3 +50,16 @@
 .sk-library img {width:86px;height:54px;object-fit:contain}
 .sk-library button:has(img):hover {border-color:var(--accent);background:white}
 .sketch button {user-select:none}
+
+.sk-plane{display:flex;align-items:center;gap:14px;padding:8px 16px;border-bottom:1px solid var(--border,#aebdd0)}
+.sk-plane svg{width:64px;height:53px;flex:none}
+.sk-plane .sk-row{padding:5px 0 0}
+.sk-operations{width:147px;flex:none;overflow:auto;padding:12px 8px;border-right:1px solid var(--border,#aebdd0)}
+.sk-operations strong{font-size:.77rem;display:block;margin:0 4px 8px}
+.sk-operations button{display:block;width:100%;text-align:left;margin-bottom:3px}
+.sk-operations .sk-op{padding-left:16px}
+.sk-guided{cursor:crosshair}
+.sk-plane path{cursor:pointer;transition:opacity .12s}
+.sk-plane path:hover{opacity:.68}
+.sk-operations button[aria-pressed="true"]{font-weight:700}
+.sk-options input[type="checkbox"]{width:auto}

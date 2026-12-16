@@ -1,3 +1,4 @@
+import {build} from "./solids";
 import {describe,it,expect} from "vitest";
 import {initial, projection, recognize, readDrawing, snap, type Shape} from "./geometry";
 const pen:Shape={kind:"pen",points:[[10,10],[40,9],[70,10]],color:"#264672"};
@@ -55,4 +56,19 @@ it("sottrae un foro passante nella mesh frontale",async()=>{
     return mesh.some(f=>ray.intersectTriangle(f.a,f.b,f.c,false,new Vector3()));
   }
   expect(hits(0)).toBe(false);expect(hits(60)).toBe(true);
+});
+
+it("a linked pass-through cut affects only the selected body and follows depth changes",()=>{
+  const front={o:[0,0,0],u:[1,0,0],v:[0,1,0]};
+  const top={...front,o:[0,0,40]};
+  const plate:Shape={id:"base",kind:"rect",points:[[330,120],[570,360]],depth:20,color:"#264672"};
+  const boss:Shape={id:"boss",kind:"rect",points:[[370,160],[530,320]],depth:10,frame:front,color:"#264672",direction:"forward"};
+  const hole:Shape={kind:"ellipse",points:[[425,215],[475,265]],frame:top,depth:5,cut:true,through:true,parent:"boss",support:40,direction:"backward",color:"#264672"};
+  const original=build([plate,boss]);
+  const result=build([plate,boss,hole]);
+  expect(result.filter(f=>f.index===0)).toEqual(original.filter(f=>f.index===0));
+  expect(result.filter(f=>f.index===1)).not.toEqual(original.filter(f=>f.index===1));
+  const changed=build([plate,{...boss,depth:18},hole]);
+  expect(Math.max(...changed.filter(f=>f.index===1).flatMap(f=>[f.a.z,f.b.z,f.c.z]))).toBeCloseTo(72);
+  expect(changed.filter(f=>f.index===0)).toEqual(original.filter(f=>f.index===0));
 });
