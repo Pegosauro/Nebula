@@ -77,9 +77,11 @@ export default function SketchEditor({path,source,close,save}:Props){
   const model=d.mode!=="2D";
   const active=model?d.frame:undefined;
   const nearby=d.shapes.filter(s=>JSON.stringify(s.frame)===JSON.stringify(active));
-  const solids=useMemo(()=>{
-    if(!model)return [];
-    try{return build(d.shapes);}catch{return null;}
+  const {solids,ineffectiveCuts}=useMemo(()=>{
+    const ineffectiveCuts=new Set<number>();
+    if(!model)return {solids:[],ineffectiveCuts};
+    try{return {solids:build(d.shapes,ineffectiveCuts),ineffectiveCuts};}
+    catch{return {solids:null,ineffectiveCuts:new Set<number>()};}
   },[model,d.shapes]);
   const rendered=useMemo(()=>solids?.length?renderModel(d,solids,drag.current?1:2):undefined,[solids,d.yaw,d.pitch,d.hand]);
   function resetView(){
@@ -457,7 +459,10 @@ export default function SketchEditor({path,source,close,save}:Props){
           <strong>Operazioni</strong>
           {d.shapes.map((s,i)=>!closed(s)?null:<div key={s.id??i}>
             <button aria-pressed={selected===i} onClick={()=>{chooseFace(false);changeTool("select");select(i);}}>Schizzo {i+1}</button>
-            {!!s.depth&&<button className="sk-op" aria-pressed={selected===i} onClick={()=>{chooseFace(false);changeTool("select");select(i);}}>{s.cut?"Taglio":"Estrusione"} {i+1}</button>}
+            {!!s.depth&&<button className="sk-op" aria-pressed={selected===i}
+              aria-describedby={ineffectiveCuts.has(i)?"sk-cut-warning-"+i:undefined}
+              onClick={()=>{chooseFace(false);changeTool("select");select(i);}}>{s.cut?"Taglio":"Estrusione"} {i+1}</button>}
+            {ineffectiveCuts.has(i)&&<p className="sk-cut-warning" id={"sk-cut-warning-"+i}>Non asporta materiale</p>}
           </div>)}
         </aside>}
         <svg ref={canvas} className={"sk-paper sk-"+tool} tabIndex={0} aria-label="Foglio di disegno" viewBox={view.join(" ")} onContextMenu={e=>e.preventDefault()}

@@ -1,0 +1,90 @@
+import { test, expect } from "@playwright/test";
+
+for (const width of [1280,1920]) test("Taglio fuori dal pezzo e riattivazione "+width,async({page},info)=>{
+  test.setTimeout(35000);
+  page.setDefaultTimeout(7500);
+  test.skip(info.project.name.includes("narrow"));
+  await page.setViewportSize({width,height:width===1280?800:1080});
+  await page.emulateMedia({colorScheme:width===1280?"light":"dark"});
+  const errors:string[]=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  await page.addInitScript(()=>{
+    window.showDirectoryPicker=async()=>{
+      const root=await (await navigator.storage.getDirectory()).getDirectoryHandle("Sketch",{create:true});
+      const note=await root.getFileHandle("Staffa.md",{create:true});
+      const writer=await note.createWritable();
+      await writer.write("# Staffa\n\nSezione del profilo\n\n");await writer.close();
+      return root;
+    };
+  });
+  await page.goto("/");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("Apri Vault").click();await button("Staffa").click();
+  const content=page.locator(".cm-content").first();
+  await content.click();await page.keyboard.press("Control+End");
+  await button("Schizzo").click();
+  const dialog=page.getByRole("dialog",{name:"Schizzo"});
+  const svg=dialog.locator(".sk-paper");
+  await expect(svg).toBeVisible();
+  const paper=(await svg.boundingBox())!;
+  const px=paper.x+paper.width/2,py=paper.y+paper.height/2;
+  await expect(button("Matita guidata")).toHaveAttribute("aria-pressed","true");
+  await page.mouse.move(px-140,py-85);await page.mouse.down();
+  await page.mouse.move(px-24,py-78,{steps:5});await page.mouse.up();
+  await expect(svg.locator("[data-item] path").first()).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await button("Rettangolo").click();
+  await page.mouse.move(px-105,py-70);await page.mouse.down();
+  await page.mouse.move(px+105,py+70,{steps:5});await page.mouse.up();
+  await page.mouse.click(px,py);
+  await button("Estrudi").click();
+  await button("Superiore").click();
+  await expect(dialog.getByLabel("Profondità")).toHaveValue("50");
+  await dialog.getByLabel("Profondità").fill("32");
+  await button("Preciso").click();
+  const point=async (x:number,y:number)=>svg.evaluate((el,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform((el as SVGSVGElement).getScreenCTM()!);return [p.x,p.y] as const;},[x,y]);
+  await button("Matita guidata").click();
+  await expect(dialog.getByText(/Su quale faccia vuoi disegnare/)).toBeVisible();
+  // For the top plane, the camera sees the cap above the canvas center.
+  await page.mouse.move(...await point(450,192));
+  await expect(svg.locator("image[data-ui]")).toBeVisible();
+  await page.mouse.click(...await point(450,192));
+  await expect(dialog.getByText(/Faccia attiva/)).toBeVisible();
+  await button("Ellisse").click();
+  await page.mouse.move(...await point(418,205));await page.mouse.down();
+  await page.mouse.move(...await point(482,269),{steps:4});await page.mouse.up();
+  await button("Taglia").click();
+  await dialog.getByLabel("Passante").check();
+  await expect(button("Taglio 2")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+
+  const warning=dialog.getByText("Non asporta materiale",{exact:true});
+  await expect(warning).toHaveCount(0);
+  await button("Estrusione 1").click();
+  await button("Modifica profilo").click();
+  for(const idx of [1,2]){
+    const handle=svg.locator('[data-handle="'+idx+'"]');
+    const box=(await handle.boundingBox())!;
+    const y=await handle.evaluate(e=>Number(e.getAttribute("y"))+5);
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down();await page.mouse.move(...await point(385,y),{steps:6});await page.mouse.up();
+  }
+  await expect(warning).toBeVisible();
+  await expect(button("Taglio 2")).toHaveAccessibleDescription("Non asporta materiale");
+  await svg.focus();
+  await page.keyboard.press("Control+z");await page.keyboard.press("Control+z");
+  await expect(warning).toHaveCount(0);
+  await page.keyboard.press("Control+Shift+z");await page.keyboard.press("Control+Shift+z");
+  await expect(warning).toBeVisible();
+  await button("Sopra").click();
+  await button("Taglio 2").click();
+  await expect(dialog.getByLabel("Passante")).toBeChecked();
+  await page.screenshot({path:info.outputPath("cut-warning.png")});
+  await button("Fine").click();
+  await expect(dialog).toBeHidden();
+  await page.locator(".live-image img[alt=Schizzo]").dblclick();
+  await expect(warning).toBeVisible();
+  await button("Taglio 2").click();
+  await expect(dialog.getByLabel("Passante")).toBeChecked();
+  expect(errors).toEqual([]);
+});

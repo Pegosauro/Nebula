@@ -1,5 +1,5 @@
 import {ExtrudeGeometry,Matrix4,Shape as Contour,Vector3 as V} from "three";
-import {Brush,Evaluator,SUBTRACTION} from "three-bvh-csg";
+import {Brush,computeMeshVolume,Evaluator,SUBTRACTION} from "three-bvh-csg";
 import {closed,vertices,type Drawing,type Point,type Shape} from "./geometry";
 import {axes,camera,type Frame} from "./space";
 
@@ -45,15 +45,30 @@ function mesh(s:Shape){
 type Face={a:V;b:V;c:V;n:V;index:number;color:string};
 const evaluator=new Evaluator();
 evaluator.useGroups=false;
-export function build(source:Shape[]){
+export function build(source:Shape[], ineffectiveCuts?:Set<number>){
+  ineffectiveCuts?.clear();
   const shapes=resolveShapes(source);
   const faces:Face[]=[];
+  if(ineffectiveCuts)shapes.forEach((s,i)=>{
+    if(s.parent&&s.cut&&s.depth&&closed(s))ineffectiveCuts.add(i);
+  });
+  const volume=(brush:Brush)=>brush.geometry.drawRange.count===0?0:computeMeshVolume(brush.geometry);
   shapes.forEach((s,index)=>{
     if(!closed(s)||!s.depth||s.cut)return;
     let solid=mesh(s);
-    for(const cut of shapes.slice(index+1))if(cut.cut&&cut.depth&&closed(cut)&&(!cut.parent||cut.parent===s.id)){
+    for(let i=index+1;i<shapes.length;i++){
+      const cut=shapes[i];
+      if(!cut.cut||!cut.depth||!closed(cut)||cut.parent&&cut.parent!==s.id)continue;
       const cutter=cut.through?{...cut,direction:"backward" as const,depth:Math.max(cut.depth,Math.abs(faceSupport(s,cut.frame!)+faceSupport(s,{...cut.frame!,v:cut.frame!.v.map(n=>-n)}))/4+1)}:cut;
-      solid=evaluator.evaluate(solid,mesh(cutter),SUBTRACTION);
+      const result=evaluator.evaluate(solid,mesh(cutter),SUBTRACTION);
+      if(ineffectiveCuts&&cut.parent){
+        const before=volume(solid),after=volume(result);
+        // A linked cutter can miss the remaining solid after a profile edit
+        // or fall inside a previous cut. Compare actual removed material.
+        if(before-after<=Math.max(1e-7,before*1e-8))continue;
+        ineffectiveCuts.delete(i);
+      }
+      solid=result;
     }
     const geo=solid.geometry,pos=geo.getAttribute("position");
     const vertex=(i:number)=>new V().fromBufferAttribute(pos,geo.index?geo.index.getX(i):i);

@@ -58,6 +58,7 @@
 .sk-operations strong{font-size:.77rem;display:block;margin:0 4px 8px}
 .sk-operations button{display:block;width:100%;text-align:left;margin-bottom:3px}
 .sk-operations .sk-op{padding-left:16px}
+.sk-cut-warning{font-size:.72rem;line-height:1.28;margin:0 3px 7px 16px;padding-left:5px;border-left:2px solid currentColor;color:var(--text-primary)}
 .sk-guided{cursor:crosshair}
 .sk-plane path{cursor:pointer;transition:opacity .12s}
 .sk-plane path:hover{opacity:.68}

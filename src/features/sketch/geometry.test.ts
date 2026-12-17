@@ -113,3 +113,22 @@ it("retains the chosen radius when moving an endpoint and rejects a chord longer
   expect(fitsRadii(moveSides(arc,[1],[21,0]))).toBe(false);
   expect(readDrawing(encode({...initial,shapes:[arc]})).shapes[0].arcs).toEqual(arc.arcs);
 });
+
+it("reports a linked cut that removes no material and recomputes when the body changes",()=>{
+  const front={o:[0,0,0],u:[1,0,0],v:[0,1,0]};
+  const body:Shape={id:"base",kind:"rect",points:[[330,120],[570,360]],depth:20,
+    frame:front,direction:"forward",color:"#264672"};
+  const cut:Shape={kind:"ellipse",points:[[480,215],[520,265]],frame:{...front,o:[0,0,80]},
+    depth:5,cut:true,through:true,parent:"base",support:80,direction:"backward",color:"#264672"};
+  const warnings=new Set<number>();
+  const reduced:Shape={...body,points:[[330,120],[450,360]]};
+  expect(build([reduced,cut],warnings)).toEqual(build([reduced]));
+  expect([...warnings]).toEqual([1]);
+  expect(build([body,cut],warnings)).not.toEqual(build([body]));
+  expect([...warnings]).toEqual([]);
+  build([body,cut,{...cut}],warnings);
+  expect([...warnings]).toEqual([2]);
+  const partial:Shape={...body,points:[[330,120],[500,360]]};
+  build([partial,cut],warnings);
+  expect([...warnings]).toEqual([]);
+});

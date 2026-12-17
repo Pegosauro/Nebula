@@ -1,6 +1,7 @@
 # Changelog
 
 ## In sviluppo
+- L’albero degli schizzi segnala i tagli collegati che non asportano materiale dopo una modifica del modello.
 
 - Schizzi con archi circolari a raggio fisso, regolabili dalla maniglia o con un valore in millimetri.
 
