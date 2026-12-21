@@ -60,6 +60,7 @@ interface VaultState {
   moveEntry: (entry: VaultEntry, targetDirectoryPath: string) => Promise<string>;
   acceptRestoredSnapshot: (snapshot: VaultSnapshot) => void;
   deleteEntry: (entry: VaultEntry) => Promise<void>;
+  setFolderIcon: (entry: VaultEntry, icon?: VaultEntry["folderIcon"]) => Promise<void>;
   setFolderOpeningNote: (path: string, enabled: boolean) => Promise<void>;
   clearError: () => void;
 }
@@ -465,6 +466,20 @@ export const useVaultStore = create<VaultState>((set, get) => {
       } catch (error) {
         failMutation(error);
       }
+    },
+    setFolderIcon: async (folder, icon) => {
+      const vaultId = get().activeVaultId;
+      if (!vaultId || get().backupBusy || get().status !== "ready") throw new Error("Il Vault non è disponibile per la modifica.");
+      await service.setFolderIcon(folder, icon);
+      set(state => {
+        if (!state.snapshot || state.activeVaultId !== vaultId) return state;
+        const update = (entries: VaultEntry[]): VaultEntry[] => entries.map(entry => {
+          if (entry.path === folder.path) return { ...entry, folderIcon: icon };
+          if (entry.children && isPathInside(folder.path, entry.path)) return { ...entry, children: update(entry.children) };
+          return entry;
+        });
+        return { snapshot: { ...state.snapshot, root: update(state.snapshot.root) } };
+      });
     },
     setFolderOpeningNote: async (path, enabled) => {
       const vaultId = get().activeVaultId;

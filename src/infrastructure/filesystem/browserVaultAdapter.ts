@@ -1,3 +1,4 @@
+import type { FolderIcon } from "../../domain/vault";
 import type { VaultPermission, VaultScanProgress, VaultSnapshot } from "../../domain/vault";
 import { scanDirectoryHandle } from "./scanDirectory";
 import { VaultFileOperations, type ExpectedFileMetadata, type TextFileSnapshot } from "./vaultFileOperations";
@@ -40,6 +41,10 @@ export class BrowserVaultAdapter {
     onProgress?: (progress: VaultScanProgress) => void,
   ): Promise<VaultSnapshot> {
     return scanDirectoryHandle(handle, { onProgress });
+  }
+
+  setFolderIcon(handle: FileSystemDirectoryHandle, entry: VaultEntry, icon?: FolderIcon) {
+    return this.operations.setFolderIcon(handle, entry, icon);
   }
 
   setFolderOpeningNote(handle: FileSystemDirectoryHandle, path: string, enabled: boolean): Promise<string | undefined> {

@@ -237,3 +237,9 @@ Gli appunti generici della sezione Strutture appartengono all’albero. Il campo
 «Sposta nel Cestino» conserva per sette giorni i file Markdown e JSON utente, le note delle Strutture e le singole task. L’archivio locale conserva le voci delle versioni precedenti. Cartelle e altri formati mantengono il flusso di eliminazione esistente. I file tecnici del Vault sono protetti, compreso il registro delle task.
 
 Il ripristino conferma il percorso o il gruppo di destinazione. I file tornano nella cartella d’origine se disponibile e il nome è libero. Una nota priva della struttura d’origine può essere recuperata in una struttura dedicata. La conferma definitiva avviene nella riga. Dopo il salvataggio, frammenti della riga stessa si disperdono e sfumano. Con il movimento ridotto l’effetto viene omesso.
+
+### Icone delle cartelle nel pannello File
+
+Dal menu delle azioni della cartella, «Cambia icona…» permette di cercare un simbolo Lucide per nome o parola chiave italiana, scegliere il colore e confermare con «Applica». «Ripristina» seguito da «Applica» rimuove la personalizzazione. La freccia di espansione e il collegamento alla nota di apertura restano indipendenti.
+
+La scelta è disponibile offline. Ogni cartella personalizzata contiene il file tecnico .nebula-folder-icon.json (versione 1, nome del simbolo e identificatore del colore), escluso dall’albero e dalle statistiche. Rinomina e spostamento conservano il file. I colori sono adattati al tema attivo.

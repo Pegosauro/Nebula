@@ -1,3 +1,4 @@
+import { folderIconFile, readFolderIcon } from "./folderIcon";
 import { folderOpeningNoteFile, readOpeningNoteName } from "./folderOpeningNote";
 import { extensionOf, joinVaultPath } from "../../domain/path";
 import {
@@ -32,13 +33,18 @@ export async function scanDirectoryHandle(
   const stats = createStats();
   let processed = 0;
 
-  const scanLevel = async (directory: FileSystemDirectoryHandle, parentPath: string): Promise<{ entries: VaultEntry[]; openingNoteName?: string }> => {
+  const scanLevel = async (directory: FileSystemDirectoryHandle, parentPath: string): Promise<{ entries: VaultEntry[]; folderIcon?: VaultEntry["folderIcon"]; openingNoteName?: string }> => {
     const entries: VaultEntry[] = [];
+    let folderIcon: VaultEntry["folderIcon"];
     let openingNoteName: string | undefined;
 
     for await (const [name, childHandle] of directory.entries()) {
       if (childHandle.kind === "directory" && ignoredDirectories.has(name)) continue;
 
+      if (childHandle.kind === "file" && name === folderIconFile) {
+        if (parentPath) folderIcon = await readFolderIcon(childHandle).catch(() => undefined);
+        continue;
+      }
       if (childHandle.kind === "file" && name === folderOpeningNoteFile) {
         if (parentPath) openingNoteName = await readOpeningNoteName(childHandle).catch(() => undefined);
         continue;
@@ -49,7 +55,7 @@ export async function scanDirectoryHandle(
 
       if (childHandle.kind === "directory") {
         stats.directories += 1;
-        const { entries: children, openingNoteName } = await scanLevel(childHandle, path);
+        const { entries: children, folderIcon, openingNoteName } = await scanLevel(childHandle, path);
         entries.push({
           id: path,
           name,
@@ -57,6 +63,7 @@ export async function scanDirectoryHandle(
           type: "directory",
           extension: "",
           children,
+          ...(folderIcon && { folderIcon }),
           ...(openingNoteName && { openingNoteName }),
         });
       } else {
@@ -81,7 +88,7 @@ export async function scanDirectoryHandle(
       }
     }
 
-    return { entries: entries.sort(compareEntries), openingNoteName };
+    return { entries: entries.sort(compareEntries), folderIcon, openingNoteName };
   };
 
   return {

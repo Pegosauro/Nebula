@@ -1,3 +1,4 @@
+import type { FolderIcon } from "../../domain/vault";
 import { openTreeNoteTrashFile } from "../../infrastructure/filesystem/treeNoteTrashFile";
 import { openTaskFile } from "../tasks/taskFile";
 import { listVaultSketches, isVaultAttachment, readVaultImage, saveVaultImage, saveVaultSketch } from "../../infrastructure/filesystem/vaultImages";
@@ -163,6 +164,11 @@ export class VaultService {
 
   refreshActive(onProgress?: (progress: VaultScanProgress) => void) {
     return this.adapter.scan(this.requireHandle(), onProgress);
+  }
+
+  setFolderIcon(entry: VaultEntry, icon?: FolderIcon) {
+    const handle = this.requireHandle();
+    return this.write(handle, () => this.adapter.setFolderIcon(handle, entry, icon));
   }
 
   setFolderOpeningNote(path: string, enabled: boolean) {

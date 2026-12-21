@@ -3,6 +3,7 @@ import { configTitle, isConfiguratorPath } from "../configurator/model";
 import { isTreePath, treeTitle } from "../trees/model";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  Shapes,
   ChevronRight,
   File,
   FileText,
@@ -23,6 +24,8 @@ import { folderOpeningNote, type VaultEntry } from "../../domain/vault";
 import { dirname, isPathInside, withoutMarkdownExtension } from "../../domain/path";
 import { useWorkspaceStore } from "../workspace/workspaceStore";
 
+import { FolderIconDialog } from "./FolderIconDialog";
+import { iconByName, iconColor } from "./folderIcons";
 import { useFileTreeDrag } from "./useFileTreeDrag";
 import { readExplorerState, saveExplorerState, type ExplorerState } from "./explorerState";
 
@@ -45,6 +48,13 @@ function visibleEntries(entries: VaultEntry[]) {
 
 function EntryIcon({ entry, expanded }: { entry: VaultEntry; expanded: boolean }) {
   if (entry.type === "directory") {
+    if (entry.folderIcon) {
+      const Custom = iconByName.get(entry.folderIcon.name)?.Icon;
+      if (Custom) {
+        const Icon = expanded && Custom === Folder ? FolderOpen : Custom;
+        return <Icon size={16} color={iconColor(entry.folderIcon.color)} />;
+      }
+    }
     return expanded ? <FolderOpen size={16} /> : <Folder size={16} />;
   }
   if (isConfiguratorPath(entry.path)) return <GitBranch size={16} />;
@@ -67,6 +77,8 @@ interface TreeNodeProps {
 }
 
 function TreeNode({ entry, depth, expanded, openedByClick, toggle, menuPath, setMenuPath, onAction, duplicating, drag }: TreeNodeProps) {
+  const [anchor, setAnchor] = useState<DOMRect>();
+  const actions = useRef<HTMLButtonElement>(null);
   const selectedEntry = useWorkspaceStore((state) => state.selectedEntry);
   const openEntry = useWorkspaceStore((state) => state.openEntry);
   const selectEntry = useWorkspaceStore((state) => state.selectEntry);
@@ -120,7 +132,7 @@ function TreeNode({ entry, depth, expanded, openedByClick, toggle, menuPath, set
         </button>
         <button
           type="button"
-          className="tree-more"
+          className="tree-more" ref={actions}
           aria-label={`Azioni per ${displayName}`}
           aria-expanded={menuPath === entry.path}
           onClick={(event) => {
@@ -135,6 +147,10 @@ function TreeNode({ entry, depth, expanded, openedByClick, toggle, menuPath, set
             <>
               <button type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "create-note", parentPath: entry.path }); }}><FilePlus2 size={15} />Nuova nota</button>
               <button type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "create-folder", parentPath: entry.path }); }}><FolderPlus size={15} />Nuova cartella</button>
+              <button type="button" role="menuitem" onClick={() => {
+                setAnchor(actions.current?.getBoundingClientRect());
+                setMenuPath(undefined);
+              }}><Shapes size={15} />Cambia icona…</button>
               <span className="tree-menu-separator" />
             </>
           ) : null}
@@ -144,6 +160,10 @@ function TreeNode({ entry, depth, expanded, openedByClick, toggle, menuPath, set
           <button className="is-danger" type="button" role="menuitem" onClick={() => { setMenuPath(undefined); onAction({ type: "delete", entry }); }}><Trash2 size={15} />{isVaultTrashFile(entry) ? "Sposta nel Cestino" : "Elimina"}</button>
         </div>
       ) : null}
+      {anchor && <FolderIconDialog entry={entry} anchor={anchor} close={() => {
+        setAnchor(undefined);
+        actions.current?.focus({ preventScroll: true });
+      }} />}
       {isExpanded && children && childCount > 0 && (
         <ul className={drag.feedback?.expandedOnHover === entry.path ? "is-drag-expansion" : openedByClick === entry.path ? "is-click-expansion" : undefined}>
           {children.map((child) => (

@@ -1,3 +1,5 @@
+import { writeFolderIcon } from "./folderIcon";
+import type { FolderIcon } from "../../domain/vault";
 import { isVaultTrashPath } from "../../domain/vaultTrash";
 import {
   basename,
@@ -142,6 +144,11 @@ async function updateOpeningNoteAfterMutation(folder: FileSystemDirectoryHandle,
 }
 
 export class VaultFileOperations {
+  async setFolderIcon(root: FileSystemDirectoryHandle, entry: VaultEntry, icon?: FolderIcon) {
+    if (entry.type !== "directory" || !normalizeRelativePath(entry.path)) throw new Error("Cartella non valida.");
+    await writeFolderIcon(await resolveDirectory(root, entry.path), entry.folderIcon, icon);
+  }
+
   async setFolderOpeningNote(root: FileSystemDirectoryHandle, path: string, enabled: boolean): Promise<string | undefined> {
     const parentPath = dirname(path);
     const name = basename(path);

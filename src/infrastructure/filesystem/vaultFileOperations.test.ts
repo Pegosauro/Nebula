@@ -70,6 +70,26 @@ async function fileText(directory: MemoryDirectory, name: string): Promise<strin
 }
 
 describe("VaultFileOperations", () => {
+  it("keeps folder icons private through rename and move, detects stale edits and supports reset", async () => {
+    const root = new MemoryDirectory("Vault") as unknown as FileSystemDirectoryHandle;
+    const ops = new VaultFileOperations();
+    const icon = { name: "Box", color: "teal" };
+    await ops.createFolder(root, "", "CAD");
+    await ops.createFolder(root, "", "Archivio");
+    const folder = entry("CAD", "directory");
+    await ops.setFolderIcon(root, folder, icon);
+    await expect(ops.setFolderIcon(root, folder)).rejects.toThrow("cambiate");
+    await ops.rename(root, folder, "Disegni");
+    await ops.move(root, entry("Disegni", "directory"), "Archivio");
+    const scan = await scanDirectoryHandle(root);
+    const moved = findVaultEntry(scan.root, "Archivio/Disegni")!;
+    expect(moved.folderIcon).toEqual(icon);
+    expect(scan.stats.files).toBe(0);
+    expect(moved.children).toEqual([]);
+    await ops.setFolderIcon(root, moved);
+    expect(findVaultEntry((await scanDirectoryHandle(root)).root, moved.path)?.folderIcon).toBeUndefined();
+  });
+
   it("keeps one opening note per folder and follows its rename and the folder path", async () => {
     const root = new MemoryDirectory("Vault");
     const handle = root as unknown as FileSystemDirectoryHandle;

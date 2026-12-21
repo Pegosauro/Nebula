@@ -1,6 +1,9 @@
 export type VaultEntryType = "directory" | "file";
 
+export interface FolderIcon { name: string; color: string }
+
 export interface VaultEntry {
+  folderIcon?: FolderIcon;
   id: string;
   name: string;
   path: string;

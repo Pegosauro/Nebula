@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- File • Icone e colori delle cartelle personalizzabili dal menu delle azioni, con ricerca e ripristino.
+
 - Schizzi con archi circolari a raggio fisso, regolabili dalla maniglia o con un valore in millimetri.
 
 - Schizzi con lati curvi anche nei profili chiusi, maniglie distinte, selezione a finestra e intersezione, superfici senza tratteggio e anteprima della faccia completa.
