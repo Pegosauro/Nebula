@@ -52,7 +52,7 @@ test("opens note details from the editor toolbar and while reading", async ({ pa
   await expect(context).toBeVisible();
 });
 
-test("starts PDF pages at H2 headings and after hidden separators while keeping H1 and H2 together", async ({ page }) => {
+test("starts PDF pages only at hidden separator runs and keeps Markdown spacing", async ({ page }) => {
   await page.getByRole("button", { name: "Nuova nota", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Nuova nota" });
   await create.getByLabel("Nome della nota").fill("Impaginazione della nota");
@@ -81,14 +81,17 @@ test("starts PDF pages at H2 headings and after hidden separators while keeping 
   const pdf = page.frameLocator('iframe[title="Esportazione pagina PDF"]');
   const printContent = pdf.locator(".pdf-content");
   await expect(printContent).toHaveCSS("box-decoration-break", "clone");
-  expect(await printContent.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom))).toBeCloseTo(18 * 96 / 25.4, 1);
-  for (const title of ["Apertura", "Sottotitolo"]) {
+  expect(await printContent.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom))).toBeCloseTo(17 * 96 / 25.4, 1);
+  for (const title of ["Apertura", "Sottotitolo", "Sezione", "Sezione dopo il separatore"]) {
     await expect(pdf.getByRole("heading", { name: title, exact: true })).toHaveCSS("break-before", "auto");
   }
-  for (const title of ["Sezione", "Sezione dopo il separatore"]) {
-    await expect(pdf.getByRole("heading", { name: title, exact: true })).toHaveCSS("break-before", "page");
-  }
-  await expect(pdf.getByText("Dopo il separatore", { exact: true })).toHaveCSS("break-before", "page");
+  const breaks = printContent.locator(":scope > .pdf-page-break");
+  await expect(breaks).toHaveCount(2);
+  for (const block of await breaks.all()) await expect(block).toHaveCSS("break-before", "page");
+  expect(await breaks.evaluateAll(elements => elements.map(el => el.nextElementSibling?.textContent))).toEqual(["Dopo il separatore", "Sezione dopo il separatore"]);
+  const blankLines = printContent.locator(":scope > .pdf-empty-line");
+  expect(await blankLines.count()).toBeGreaterThan(2);
+  expect(await blankLines.first().evaluate(el => parseFloat(getComputedStyle(el).height))).toBeCloseTo(5 * 96 / 25.4, 1);
   const separators = pdf.locator(".pdf-content hr");
   await expect(separators).toHaveCount(5);
   for (const separator of await separators.all()) await expect(separator).toHaveCSS("display", "none");

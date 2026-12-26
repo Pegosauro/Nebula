@@ -36,7 +36,7 @@ h4,h5,h6 { font-size: var(--size-4, 4.2mm); top: var(--shift-4, 0px); }
 :is(h1,h2,h3,h4,h5,h6):has(+ :not(h1,h2,h3,h4,h5,h6,hr,.pdf-empty-line)) { padding-bottom: 5mm; }
 hr { display: none; }
 @media print {
-  .pdf-content > :not(hr,.pdf-empty-line) ~ hr + :not(hr) { break-before: page; }
+  .pdf-content > .pdf-page-break { break-before: page; }
 }
 p,li { orphans: 3; widows: 3; } img { max-width: 100%; height: auto; max-height: 245mm; object-fit: contain; break-inside: avoid; }
 pre { margin: 5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #f2f3f5; padding: 5mm; border: 1px solid #ddd; }
@@ -85,6 +85,24 @@ export function pagePdfContent(content: string): HTMLElement {
   article.append(body);return article;
 }
 
+/** Group consecutive rules and intervening empty lines into a single page break. */
+export function markPdfPageBreaks(root: Element) {
+  let hasContent = false;
+  let lastRule: Element | undefined;
+  for (const child of root.children) {
+    if (child.matches("hr")) {
+      if (hasContent) lastRule = child;
+      continue;
+    }
+    if (child.matches(".pdf-empty-line")) continue;
+    // Keep every blank row, but break only once, after the last rule in a run.
+    // Requiring real content on both sides also avoids empty leading/trailing pages.
+    lastRule?.nextElementSibling?.classList.add("pdf-page-break");
+    lastRule = undefined;
+    hasContent = true;
+  }
+}
+
 /** Uses the local browser PDF printer: no upload, rasterization or editor mutation. */
 export async function exportPagePdf(content: string, sourcePath: string): Promise<number> {
   const frame=document.createElement("iframe");frame.title="Esportazione pagina PDF";frame.setAttribute("aria-hidden","true");
@@ -130,6 +148,7 @@ export async function exportPagePdf(content: string, sourcePath: string): Promis
     alignPaper(doc, pdfSizeChoice(values.pdfSize));
     drawPencilCheckboxes(doc);
     snapBlocks(doc);
+    markPdfPageBreaks(article.querySelector(".pdf-content")!);
     drawPencilTables(doc);
     drawPencilFrames(doc);
     const finish=()=>cleanup();

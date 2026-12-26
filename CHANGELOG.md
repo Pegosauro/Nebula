@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- PDF: i separatori consecutivi creano un solo salto pagina, mantenendo le righe vuote del Markdown.
+
 - File • Icone e colori delle cartelle personalizzabili dal menu delle azioni, con ricerca e ripristino.
 
 - Schizzi con archi circolari a raggio fisso, regolabili dalla maniglia o con un valore in millimetri.

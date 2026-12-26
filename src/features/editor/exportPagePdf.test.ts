@@ -2,7 +2,7 @@ import { drawPencilCheckboxes, drawPencilFrames, drawPencilTables } from "./pdfP
 import { pdfSizeChoice, pdfPaperSettings, readNoteProperties, updateNoteProperty } from "../../domain/noteProperties";
 import { addPaper, pdfHeights, snapBlocks } from "./pdfPaper";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportPagePdf, pagePdfContent, pdfStyles } from "./exportPagePdf";
+import { exportPagePdf, markPdfPageBreaks, pagePdfContent, pdfStyles } from "./exportPagePdf";
 import { serializeTable } from "./markdownTools";
 
 afterEach(()=>{document.querySelectorAll('iframe[title="Esportazione pagina PDF"]').forEach(f=>f.remove());vi.restoreAllMocks();});
@@ -173,5 +173,32 @@ describe("PDF source line spacing", () => {
   it("preserves leading and trailing blank rows, while a single terminal newline adds none", () => {
     expect(pagePdfContent("\n\nA\n\n\n").querySelectorAll(".pdf-empty-line")).toHaveLength(4);
     expect(pagePdfContent("A\n").querySelectorAll(".pdf-empty-line")).toHaveLength(0);
+  });
+});
+
+
+describe("PDF page separator runs", () => {
+  it.each([1, 2, 3])("uses one break for %s consecutive rules without dropping empty rows", count => {
+    const content = pagePdfContent(["Prima", ...Array(count).fill("---"), "Dopo"].join("\n\n")).querySelector(".pdf-content")!;
+    markPdfPageBreaks(content);
+    expect(content.querySelectorAll("hr")).toHaveLength(count);
+    expect(content.querySelectorAll(".pdf-empty-line")).toHaveLength(count + 1);
+    expect(content.querySelectorAll(":scope > .pdf-page-break")).toHaveLength(1);
+    expect(content.querySelector(".pdf-page-break")?.previousElementSibling).toBe(Array.from(content.querySelectorAll("hr")).at(-1));
+  });
+
+  it("keeps independent breaks and ignores leading and trailing separator runs", () => {
+    const content = pagePdfContent("***\n\nPrima\n\n---\n\nSeconda\n\n---\n\nTerza\n\n---\n\n").querySelector(".pdf-content")!;
+    markPdfPageBreaks(content);
+    expect(content.querySelectorAll("hr")).toHaveLength(4);
+    expect(content.querySelectorAll(":scope > .pdf-page-break")).toHaveLength(2);
+    expect(Array.from(content.querySelectorAll(".pdf-page-break"), el => el.nextElementSibling?.textContent)).toEqual(["Seconda", "Terza"]);
+  });
+
+  it("marks ordinary rules without surrounding empty rows and preserves other blank rows", () => {
+    const content = pagePdfContent("Prima\n***\nDopo\n\n\nFine").querySelector(".pdf-content")!;
+    markPdfPageBreaks(content);
+    expect(content.querySelector(".pdf-page-break")?.textContent).toBe("Dopo");
+    expect(content.querySelectorAll(".pdf-empty-line")).toHaveLength(2);
   });
 });
