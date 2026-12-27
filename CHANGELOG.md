@@ -2,7 +2,7 @@
 
 ## In sviluppo
 
-- PDF: i separatori consecutivi creano un solo salto pagina, mantenendo le righe vuote del Markdown.
+- PDF: i separatori consecutivi creano un solo salto pagina, mantenendo le righe vuote del Markdown anche quando il blocco si trova a fine pagina.
 
 - File • Icone e colori delle cartelle personalizzabili dal menu delle azioni, con ricerca e ripristino.
 

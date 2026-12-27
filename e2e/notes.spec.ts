@@ -88,7 +88,11 @@ test("starts PDF pages only at hidden separator runs and keeps Markdown spacing"
   const breaks = printContent.locator(":scope > .pdf-page-break");
   await expect(breaks).toHaveCount(2);
   for (const block of await breaks.all()) await expect(block).toHaveCSS("break-before", "page");
-  expect(await breaks.evaluateAll(elements => elements.map(el => el.nextElementSibling?.textContent))).toEqual(["Dopo il separatore", "Sezione dopo il separatore"]);
+  expect(await breaks.evaluateAll(elements => elements.map(el => {
+    let next = el.nextElementSibling;
+    while (next?.matches("hr,.pdf-empty-line")) next = next.nextElementSibling;
+    return next?.textContent;
+  }))).toEqual(["Dopo il separatore", "Sezione dopo il separatore"]);
   const blankLines = printContent.locator(":scope > .pdf-empty-line");
   expect(await blankLines.count()).toBeGreaterThan(2);
   expect(await blankLines.first().evaluate(el => parseFloat(getComputedStyle(el).height))).toBeCloseTo(5 * 96 / 25.4, 1);

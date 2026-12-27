@@ -85,20 +85,26 @@ export function pagePdfContent(content: string): HTMLElement {
   article.append(body);return article;
 }
 
-/** Group consecutive rules and intervening empty lines into a single page break. */
+/** Group consecutive rules and the adjacent empty rows into one page break. */
 export function markPdfPageBreaks(root: Element) {
   let hasContent = false;
-  let lastRule: Element | undefined;
+  let hasRule = false;
+  let firstEmptyRow: Element | undefined;
   for (const child of root.children) {
     if (child.matches("hr")) {
-      if (hasContent) lastRule = child;
+      if (hasContent) hasRule = true;
       continue;
     }
-    if (child.matches(".pdf-empty-line")) continue;
-    // Keep every blank row, but break only once, after the last rule in a run.
-    // Requiring real content on both sides also avoids empty leading/trailing pages.
-    lastRule?.nextElementSibling?.classList.add("pdf-page-break");
-    lastRule = undefined;
+    if (child.matches(".pdf-empty-line")) {
+      if (hasContent) firstEmptyRow ??= child;
+      continue;
+    }
+    // Break before the whole gap, not after its rules. Otherwise a 5 mm blank
+    // row can flow onto a new sheet just before the forced break, leaving a
+    // page with only the date. Keep the rows themselves, now on the next page.
+    if (hasRule) (firstEmptyRow ?? child).classList.add("pdf-page-break");
+    firstEmptyRow = undefined;
+    hasRule = false;
     hasContent = true;
   }
 }

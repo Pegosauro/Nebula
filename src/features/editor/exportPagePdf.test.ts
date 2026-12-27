@@ -184,7 +184,8 @@ describe("PDF page separator runs", () => {
     expect(content.querySelectorAll("hr")).toHaveLength(count);
     expect(content.querySelectorAll(".pdf-empty-line")).toHaveLength(count + 1);
     expect(content.querySelectorAll(":scope > .pdf-page-break")).toHaveLength(1);
-    expect(content.querySelector(".pdf-page-break")?.previousElementSibling).toBe(Array.from(content.querySelectorAll("hr")).at(-1));
+    expect(content.querySelector(".pdf-page-break")?.previousElementSibling?.textContent).toBe("Prima");
+    expect(content.querySelector(".pdf-page-break")?.classList.contains("pdf-empty-line")).toBe(true);
   });
 
   it("keeps independent breaks and ignores leading and trailing separator runs", () => {
@@ -192,7 +193,15 @@ describe("PDF page separator runs", () => {
     markPdfPageBreaks(content);
     expect(content.querySelectorAll("hr")).toHaveLength(4);
     expect(content.querySelectorAll(":scope > .pdf-page-break")).toHaveLength(2);
-    expect(Array.from(content.querySelectorAll(".pdf-page-break"), el => el.nextElementSibling?.textContent)).toEqual(["Seconda", "Terza"]);
+    expect(Array.from(content.querySelectorAll(".pdf-page-break"), el => el.previousElementSibling?.textContent)).toEqual(["Prima", "Seconda"]);
+  });
+
+  it("starts the forced break at the first blank row, before any adjacent separator", () => {
+    const content = pagePdfContent("Prima\n\n\n---\n\n---\n\nDopo").querySelector(".pdf-content")!;
+    markPdfPageBreaks(content);
+    expect(content.querySelectorAll(".pdf-empty-line")).toHaveLength(4);
+    expect(content.querySelector(".pdf-page-break")).toBe(content.querySelector(".pdf-empty-line"));
+    expect(content.querySelectorAll(".pdf-page-break")).toHaveLength(1);
   });
 
   it("marks ordinary rules without surrounding empty rows and preserves other blank rows", () => {
