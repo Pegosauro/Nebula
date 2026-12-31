@@ -82,7 +82,13 @@ class TableWidget extends WidgetType {
     };
     if (!this.readOnly) inlineTables.set(wrap, new InlineTable(wrap, this.table, this.raw, {
       change: (table, text, isolate) => { if (!view.state.readOnly) view.dispatch({ changes: { from: table.from, to: table.to, insert: text }, userEvent: "input.table", ...(isolate ? { annotations: isolateHistory.of(isolate) } : {}) }); },
-      history: forward => { if (!view.state.readOnly) (forward ? redo : undo)(view); },
+      history: forward => {
+        if (view.state.readOnly) return;
+        (forward ? redo : undo)(view);
+        // History can replace the focused table cell. Return focus to the editor
+        // so the next undo/redo keystroke works even without another click.
+        view.focus();
+      },
       decorate, measure: () => view.requestMeasure(), dispose: () => this.images.forEach(image => image.destroy()),
     }));
     else decorate(wrap);

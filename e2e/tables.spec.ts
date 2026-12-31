@@ -137,3 +137,44 @@ test("keeps external table controls out of the document layout", async ({ page }
   expect(gridAfter).toEqual(gridBefore);
   expect((await paragraph.boundingBox())!.y).toEqual(paragraphBefore.y);
 });
+
+
+test("keeps keyboard undo and redo connected after a multi-cell Excel paste", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const table = page.locator(".live-table");
+  const rows = table.locator("tbody tr");
+  const cells = (row: number) => rows.nth(row).locator("td");
+  const tsv = "A1\tB1\tC1\nA2\tB2\tC2\nA3\tB3\tC3";
+  await cells(0).nth(1).click();
+  await page.evaluate(text => navigator.clipboard.writeText(text), tsv);
+  await page.keyboard.press("Control+v");
+  await expect(rows).toHaveCount(3);
+  await expect(table.locator("thead th")).toHaveCount(4);
+  await expect(cells(0)).toHaveText(["Uno", "A1", "B1", "C1"]);
+  await expect(cells(2)).toHaveText(["", "A3", "B3", "C3"]);
+
+  await cells(0).nth(1).click();
+  await cells(2).nth(3).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n").replace(/\n$/, ""))).toBe(tsv);
+
+  // Do not click or explicitly refocus between history commands.
+  for (let cycle = 0; cycle < 2; cycle++) {
+    await page.keyboard.press("Control+z");
+    await expect(rows).toHaveCount(2);
+    await expect(cells(0)).toHaveText(["Uno", "Due", "Tre"]);
+    await expect(page.locator(".cm-content")).toBeFocused();
+    await page.keyboard.press("Control+Shift+z");
+    await expect(rows).toHaveCount(3);
+    await expect(cells(2)).toHaveText(["", "A3", "B3", "C3"]);
+  }
+  await expect.poll(() => page.evaluate(async () => {
+    const vault = await (await navigator.storage.getDirectory()).getDirectoryHandle("Nebula-table-test");
+    return (await (await vault.getFileHandle("Dati progetto.md")).getFile()).text();
+  })).toContain("| Uno | A1 | B1 | C1 |");
+  expect(errors).toEqual([]);
+});

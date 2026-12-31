@@ -2,6 +2,8 @@
 
 ## In sviluppo
 
+- Tabelle: Annulla e Ripristina da tastiera funzionano consecutivamente senza dover selezionare di nuovo una cella.
+
 - PDF: i separatori consecutivi creano un solo salto pagina, mantenendo le righe vuote del Markdown anche quando il blocco si trova a fine pagina.
 
 - File • Icone e colori delle cartelle personalizzabili dal menu delle azioni, con ricerca e ripristino.
